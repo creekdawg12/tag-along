@@ -1,4 +1,4 @@
-"""End-to-end check of Vet Rounds in headless Chrome at phone size, against a fake GitHub contents API.
+"""End-to-end check of Tag Along in headless Chrome at phone size, against a fake GitHub contents API.
 
     python3 tests/browser/chrome_flow.py <app folder> <folder for screenshots and downloads>
 
@@ -21,7 +21,7 @@ OUT = Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 PORT = 8765
 BASE = f"http://localhost:{PORT}/"
-REPO = "https://api.github.com/repos/creekdawg12/vet-rounds-data"
+REPO = "https://api.github.com/repos/creekdawg12/tag-along-data"
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, PUT, OPTIONS"}
 PHONE = dict(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
 results = []
@@ -72,7 +72,7 @@ class FakeGitHub:
                 self.log.append(body["message"])
                 return route.fulfill(status=200, headers=CORS, json={"content": {"sha": self.sha(self.files[path])}})
         if url == REPO and method == "GET":
-            return route.fulfill(status=200, headers=CORS, json={"full_name": "creekdawg12/vet-rounds-data"})
+            return route.fulfill(status=200, headers=CORS, json={"full_name": "creekdawg12/tag-along-data"})
         return route.fulfill(status=404, headers=CORS, json={"message": "Not Found"})
 
     def record(self):
@@ -84,7 +84,7 @@ def live(items):
 
 
 def saved(page):
-    return json.loads(page.evaluate("localStorage.getItem('vr.state')"))
+    return json.loads(page.evaluate("localStorage.getItem('ta.state')"))
 
 
 def total_minutes(page):
@@ -188,11 +188,11 @@ try:
         check("with no places yet, logging starts by adding one", sheet(page).locator("h2").inner_text() == "Add a place")
         sheet(page).get_by_role("button", name="Save place").click()
         check("a place needs a name", sheet(page).locator(".msg.err").inner_text() == "Give it a name first.")
-        sheet(page).get_by_placeholder("Clinic, shelter, farm, lab").fill("Pine Hollow Animal Clinic")
+        sheet(page).get_by_placeholder("Clinic, shelter, camp, club").fill("Pine Hollow Animal Clinic")
         sheet(page).get_by_label("City").fill("Pine Hollow")
         sheet(page).get_by_label("State").fill("MS")
         sheet(page).get_by_placeholder("Dr. Jane Smith").fill("Dr. Morgan Hale")
-        sheet(page).get_by_placeholder("DVM, owner").fill("DVM")
+        sheet(page).get_by_placeholder("DVM, director, advisor").fill("DVM")
         sheet(page).get_by_role("button", name="Save place").click()
         wait_js(page, "document.querySelector('dialog.sheet[open] h2')?.textContent === 'Log hours'")
         check("the new place is picked and the type follows it", sheet(page).locator("input[name='entry-place']:checked").count() == 1 and sheet(page).locator("input[name='entry-type']:checked").get_attribute("value") == "vet")
@@ -210,11 +210,17 @@ try:
         e = live(s["entries"])[0]
         check("the entry is stored as entered", e["minutes"] == 240 and e["category"] == "vet" and e["animals"] == ["small"] and e["tasks"] == ["Lab work", "Observed surgery"] and e["highlight"] and e["date"] == ymd(today), json.dumps(e))
         check("home leads with the total", page.locator(".hero-figure b").inner_text() == "4")
-        check("the veterinary goal shows progress toward 480", "of 480" in page.locator(".types li").first.inner_text())
+        check("no goal is set until one is added", page.locator(".meter").count() == 0 and "of 480" not in page.locator(".types li").first.inner_text())
+        page.locator("#open-settings").click()
+        sheet(page).get_by_role("button", name=re.compile("Goals and timer")).click()
+        sheet(page).get_by_label("With a vet goal in hours").fill("480")
+        sheet(page).get_by_role("button", name="Save").click()
+        clear_toasts(page)
+        check("a goal the student adds shows as progress", "of 480" in page.locator(".types li").first.inner_text() and page.locator(".meter").count() == 1)
 
         # A second visit: yesterday, 2.5 hours through the stepper, prefilled from the last one.
         page.locator("#tabs .add").click()
-        check("the next visit is prefilled from the last one here", sheet(page).locator("label.chip input:checked").count() >= 4 and "Filled in from your last visit" in sheet(page).inner_text())
+        check("the next entry is prefilled from the last one here", sheet(page).locator("label.chip input:checked").count() >= 4 and "Filled in from your last entry" in sheet(page).inner_text())
         sheet(page).get_by_role("button", name="Yesterday").click()
         sheet(page).locator(".picks .pick", has_text=re.compile(r"^2$")).click()
         sheet(page).get_by_role("button", name="Quarter hour more").click()
@@ -223,7 +229,7 @@ try:
         sheet(page).get_by_role("button", name="Save", exact=True).click()
         page.wait_for_selector(".toast")
         clear_toasts(page)
-        check("two visits add up", total_minutes(page) == 390 and page.locator(".hero-figure b").inner_text() == "6.5")
+        check("two entries add up", total_minutes(page) == 390 and page.locator(".hero-figure b").inner_text() == "6.5")
 
         # A date that is still ahead is refused.
         page.locator("#tabs .add").click()
@@ -244,23 +250,23 @@ try:
         check("closing the form saves nothing", len(live(saved(page)["entries"])) == 2)
 
         # ---------- the shift timer ----------
-        page.get_by_role("button", name="Start a shift").click()
+        page.get_by_role("button", name="Start a timer").click()
         page.wait_for_selector(".shift")
-        check("with one place, a shift starts in one tap", "On shift at Pine Hollow Animal Clinic" in page.locator(".shift").inner_text())
+        check("with one place, the timer starts in one tap", "Timer running at Pine Hollow Animal Clinic" in page.locator(".shift").inner_text())
         clear_toasts(page)
         # Pretend the shift began 2 hours and 20 minutes ago, then come back to the app.
         page.evaluate(
-            """() => { const s = JSON.parse(localStorage.getItem('vr.state')); s.timer.startedAt = new Date(Date.now() - 140 * 60000).toISOString(); localStorage.setItem('vr.state', JSON.stringify(s)); }"""
+            """() => { const s = JSON.parse(localStorage.getItem('ta.state')); s.timer.startedAt = new Date(Date.now() - 140 * 60000).toISOString(); localStorage.setItem('ta.state', JSON.stringify(s)); }"""
         )
         page.reload()
         page.wait_for_selector(".shift")
         check("the timer keeps running across a reload", page.locator("#elapsed").inner_text() == "2:20")
         shot(page, "03-shift")
-        page.get_by_role("button", name="End shift and log it").click()
-        check("ending a shift opens a draft rounded to the quarter hour", sheet(page).locator("h2").inner_text() == "Log this shift" and sheet(page).locator(".hours-input").input_value() == "2.25")
+        page.get_by_role("button", name="Stop and log it").click()
+        check("stopping the timer opens a draft rounded to the quarter hour", sheet(page).locator("h2").inner_text() == "Log this time" and sheet(page).locator(".hours-input").input_value() == "2.25")
         close_sheets(page)
-        check("closing the draft keeps the shift running", page.locator(".shift").count() == 1 and len(live(saved(page)["entries"])) == 2)
-        page.get_by_role("button", name="End shift and log it").click()
+        check("closing the draft keeps the timer running", page.locator(".shift").count() == 1 and len(live(saved(page)["entries"])) == 2)
+        page.get_by_role("button", name="Stop and log it").click()
         sheet(page).get_by_role("button", name="Save", exact=True).click()
         page.wait_for_selector(".toast")
         clear_toasts(page)
@@ -273,11 +279,11 @@ try:
         page.wait_for_selector(".place-parts")
         check("the place page totals its visits", page.locator(".place-parts .tag text").text_content() == "8.75")
         page.get_by_role("button", name="Get them signed").click()
-        check("the sign-off sheet lists every unsigned visit", sheet(page).locator(".signlist li").count() == 3 and "8.75 hours across 3 visits" in sheet(page).locator(".tally").inner_text())
+        check("the sign-off sheet lists every unsigned entry", sheet(page).locator(".signlist li").count() == 3 and "8.75 hours across 3 entries" in sheet(page).locator(".tally").inner_text())
         sheet(page).get_by_role("button", name="Sign and confirm").click()
         check("a sign-off needs a signature", sheet(page).locator(".msg.err").inner_text() == "The signature is missing.")
         sheet(page).locator(".signlist input").nth(2).uncheck()
-        check("unticking a visit takes it out of the tally", "across 2 visits" in sheet(page).locator(".tally").inner_text())
+        check("unticking an entry takes it out of the tally", "across 2 entries" in sheet(page).locator(".tally").inner_text())
         draw_signature(page)
         shot(page, "04-signoff")
         sheet(page).get_by_role("button", name="Sign and confirm").click()
@@ -285,25 +291,25 @@ try:
         clear_toasts(page)
         s = saved(page)
         so = live(s["signoffs"])
-        check("the sign-off stores the visits and a compact signature", len(so) == 1 and len(so[0]["items"]) == 2 and len(so[0]["strokes"]) == 1 and len(so[0]["strokes"][0]) > 12 and len(json.dumps(so[0])) < 2500)
+        check("the sign-off stores the entries and a compact signature", len(so) == 1 and len(so[0]["items"]) == 2 and len(so[0]["strokes"]) == 1 and len(so[0]["strokes"][0]) > 12 and len(json.dumps(so[0])) < 2500)
         check("the place page shows the signature and what is left", page.locator(".signoffs .sig path").count() == 1 and "not signed yet" in page.locator("main").inner_text())
         shot(page, "05-place")
 
         # Editing a signed visit clears its signature, and says so first.
         page.goto(BASE + "#/log")
         page.wait_for_selector(".entry")
-        check("signed visits carry a check in the log", page.locator(".entry .signed").count() == 2)
+        check("signed entries carry a check in the log", page.locator(".entry .signed").count() == 2)
         signed_row = page.locator(".entry", has=page.locator(".signed")).first
         signed_row.click()
-        check("editing a signed visit warns before anything changes", "signed off on this visit" in sheet(page).locator(".msg").first.inner_text())
+        check("editing a signed entry warns before anything changes", "signed off on this entry" in sheet(page).locator(".msg").first.inner_text())
         sheet(page).get_by_role("button", name="Quarter hour more").click()
         sheet(page).get_by_role("button", name="Save changes").click()
         page.wait_for_selector(".toast")
         clear_toasts(page)
-        check("after the hours change, the visit is flagged and no longer counts as signed", page.locator(".entry .signed").count() == 1 and page.locator(".entry .stale").count() == 1)
+        check("after the hours change, the entry is flagged and no longer counts as signed", page.locator(".entry .signed").count() == 1 and page.locator(".entry .stale").count() == 1)
 
         page.locator("input[type='search']").fill("spay")
-        check("search finds a visit by its notes", page.locator(".entry").count() == 1)
+        check("search finds an entry by its notes", page.locator(".entry").count() == 1)
         page.locator("input[type='search']").fill("")
         shot(page, "06-log")
 
@@ -312,7 +318,7 @@ try:
         page.locator(".entry").first.click()
         sheet(page).get_by_role("button", name="Delete").click()
         page.wait_for_selector(".toast")
-        check("a deleted visit leaves the totals", total_minutes(page) < before)
+        check("a deleted entry leaves the totals", total_minutes(page) < before)
         page.locator(".toast button").click()
         check("undo puts it back", total_minutes(page) == before)
         clear_toasts(page)
@@ -349,11 +355,20 @@ try:
         csv_path = OUT / dl.value.suggested_filename
         dl.value.save_as(str(csv_path))
         rows = csv_path.read_bytes().decode("utf-8-sig").strip().split("\r\n")
-        check("the spreadsheet has a header and one row per visit", rows[0].startswith("Date,Start,End,Hours,Experience type,Place") and len(rows) == 4, str(len(rows)))
+        check("the spreadsheet has a header and one row per entry", rows[0].startswith("Date,Through,Start,End,Hours,Experience type,Place") and len(rows) == 4, str(len(rows)))
 
         page.get_by_role("button", name="Open the application helper").click()
         helper = sheet(page).locator(".helper").first.inner_text()
-        check("the application helper lays a place out the VMCAS way", all(k in helper for k in ["Veterinary Experience", "Pine Hollow Animal Clinic, Pine Hollow, MS", "Dr. Morgan Hale, DVM", "Average weekly hours", "Total hours"]), helper[:200])
+        check("the application helper opens on the college view", all(k in helper for k in ["Position", "Organization", "of 100 characters", "Grades", "10" if today.month < 6 else "11", "Hours per week", "Weeks per year", "Total so far"]), helper[:300])
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        sheet(page).locator(".helper").first.get_by_role("button", name="Copy all").click()
+        page.wait_for_selector(".toast")
+        copied = page.evaluate("navigator.clipboard.readText()")
+        check("copying an activity leaves the character counts behind", "Position: Volunteer" in copied and "Organization: Pine Hollow Animal Clinic" in copied and "characters" not in copied and "Hours per week: " in copied, copied[:300])
+        clear_toasts(page)
+        sheet(page).locator("label.chip", has_text="Vet school, later").click()
+        helper = sheet(page).locator(".helper").first.inner_text()
+        check("and has a vet school view for later", all(k in helper for k in ["Veterinary Experience", "Pine Hollow Animal Clinic, Pine Hollow, MS", "Dr. Morgan Hale, DVM", "Average weekly hours", "Total hours"]), helper[:200])
         close_sheets(page)
 
         # ---------- backup, erase, restore ----------
@@ -362,7 +377,7 @@ try:
         backup_path = OUT / dl.value.suggested_filename
         dl.value.save_as(str(backup_path))
         backup = json.loads(backup_path.read_text())
-        check("the backup file holds the whole record", backup["app"] == "vet-rounds" and len(live(backup["entries"])) == 3 and backup["profile"]["name"] == "Avery Lane")
+        check("the backup file holds the whole record", backup["app"] == "tag-along" and len(live(backup["entries"])) == 3 and backup["profile"]["name"] == "Avery Lane")
         kept_total = total_minutes(page)
 
         # The spare copy: wipe the first one, as a sibling app or Safari could, and reload.
@@ -383,10 +398,10 @@ try:
         with page.expect_file_chooser() as fc:
             page.get_by_role("button", name="Restore from a backup").click()
         fc.value.set_files(str(backup_path))
-        check("restore says what the file holds before changing anything", "3 visits at 1 place" in sheet(page).inner_text())
+        check("restore says what the file holds before changing anything", "3 entries at 1 place" in sheet(page).inner_text())
         sheet(page).get_by_role("button", name="Restore", exact=True).click()
         clear_toasts(page)
-        check("restore brings back visits, sign-off and profile", total_minutes(page) == kept_total and len(live(saved(page)["signoffs"])) == 1 and saved(page)["profile"]["name"] == "Avery Lane")
+        check("restore brings back entries, sign-off and profile", total_minutes(page) == kept_total and len(live(saved(page)["signoffs"])) == 1 and saved(page)["profile"]["name"] == "Avery Lane")
 
         # ---------- sync with a private repo ----------
         page.locator("#open-settings").click()
@@ -398,7 +413,7 @@ try:
         sheet(page).get_by_label("Token").fill("good-token")
         sheet(page).get_by_role("button", name="Save and sync now").click()
         wait_js(page, "document.querySelector('dialog.sheet[open] .msg')?.textContent.startsWith('On.')")
-        check("connecting pushes the record to the repo", github.puts == 1 and len(live(github.record()["entries"])) == 3 and github.log[0].startswith("Vet Rounds app: sync from"))
+        check("connecting pushes the record to the repo", github.puts == 1 and len(live(github.record()["entries"])) == 3 and github.log[0].startswith("Tag Along app: sync from"))
         check("the token never travels in the record", "good-token" not in github.files["log.json"])
         close_sheets(page)
         check("the header shows the sync state", page.locator("#pilot").inner_text().startswith("Synced"))
@@ -427,15 +442,15 @@ try:
         wait_js(laptop, "document.getElementById('pilot').textContent.startsWith('Synced')")
         page.goto(BASE + "#/places")
         page.get_by_role("button", name="Add a place").click()
-        sheet(page).get_by_placeholder("Clinic, shelter, farm, lab").fill("Second Chance Shelter")
+        sheet(page).get_by_placeholder("Clinic, shelter, camp, club").fill("Second Chance Shelter")
         sheet(page).locator("select").select_option("Animal shelter or rescue")
         sheet(page).get_by_role("button", name="Save place").click()
         clear_toasts(page)
         wait_js(page, "document.getElementById('pilot').textContent.startsWith('Synced')")
-        check("the phone picks up the laptop's visit while pushing its own change", total_minutes(page) == kept_total + 360 and len(live(github.record()["places"])) == 2)
+        check("the phone picks up the laptop's entry while pushing its own change", total_minutes(page) == kept_total + 360 and len(live(github.record()["places"])) == 2)
         laptop.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         laptop.get_by_role("button", name=re.compile("Synced")).click()
-        wait_js(laptop, "JSON.parse(localStorage.getItem('vr.state')).places.filter((p) => !p.deleted).length === 2")
+        wait_js(laptop, "JSON.parse(localStorage.getItem('ta.state')).places.filter((p) => !p.deleted).length === 2")
         check("the laptop picks up the phone's new place", True)
 
         # A write that lands just before ours is merged, not overwritten.
@@ -450,10 +465,53 @@ try:
         page.locator("#tabs .add").click()
         sheet(page).locator(".picks .pick", has_text=re.compile(r"^1$")).click()
         sheet(page).get_by_role("button", name="Save", exact=True).click()
-        wait_js(page, "JSON.parse(localStorage.getItem('vr.state')).profile.school === 'Changed elsewhere'", 10.0)
+        wait_js(page, "JSON.parse(localStorage.getItem('ta.state')).profile.school === 'Changed elsewhere'", 10.0)
         wait_js(page, "document.getElementById('pilot').textContent.startsWith('Synced')")
         check("a write that collides is read again and merged", github.puts == puts_before + 1 and github.record()["profile"]["school"] == "Changed elsewhere" and total_minutes(page) == kept_total + 420)
         clear_toasts(page)
+
+        # ---------- a camp week as one entry ----------
+        page.goto(BASE + "#/places")
+        page.get_by_role("button", name="Add a place").click()
+        sheet(page).get_by_placeholder("Clinic, shelter, camp, club").fill("Vet Camp")
+        sheet(page).locator("select").select_option("Camp or program")
+        check("a camp counts as camps and programs", sheet(page).locator("input[name='place-type']:checked").get_attribute("value") == "program")
+        sheet(page).get_by_role("button", name="Save place").click()
+        clear_toasts(page)
+        before = total_minutes(page)
+        page.locator(".rows a", has_text="Vet Camp").click()
+        page.locator(".actions button", has_text="Log hours").click()
+        check("logging from a place page starts with that place", sheet(page).locator("input[name='entry-type']:checked").get_attribute("value") == "program")
+        check("one day starts from a usual two hours", sheet(page).locator(".hours-input").input_value() == "2")
+        sheet(page).get_by_role("button", name="More than one day").click()
+        check("a stretch of days starts with the hours empty", sheet(page).locator(".hours-input").input_value() == "")
+        sheet(page).get_by_role("button", name="Just one day").click()
+        check("going back to one day brings the usual hours back", sheet(page).locator(".hours-input").input_value() == "2")
+        sheet(page).get_by_role("button", name="More than one day").click()
+        first_day = ymd(today - timedelta(days=6))
+        last_day = ymd(today - timedelta(days=2))
+        sheet(page).get_by_label("First day").fill(first_day)
+        sheet(page).get_by_label("First day").dispatch_event("change")
+        check("the last day follows the first until it is set", sheet(page).get_by_label("Last day").input_value() == first_day and sheet(page).get_by_label("Last day").get_attribute("min") == first_day)
+        sheet(page).get_by_role("button", name="Save", exact=True).click()
+        check("a stretch needs its total hours", sheet(page).locator(".msg.err").inner_text() == "Enter how many hours.")
+        sheet(page).get_by_label("Last day").fill(last_day)
+        sheet(page).get_by_label("Last day").dispatch_event("change")
+        sheet(page).locator(".hours-input").fill("130")
+        sheet(page).get_by_role("button", name="Save", exact=True).click()
+        check("a stretch cannot hold more than 24 hours a day", sheet(page).locator(".msg.err").inner_text() == "That is more than 24 hours a day.")
+        sheet(page).locator(".hours-input").fill("40")
+        check("a stretch of days hides the single day shortcuts", sheet(page).locator(".picks .pick").count() == 0 and "Total hours" in sheet(page).inner_text())
+        sheet(page).locator("label.chip", has_text="Hands-on lab").click()
+        shot(page, "07b-camp-week")
+        sheet(page).get_by_role("button", name="Save", exact=True).click()
+        page.wait_for_selector(".toast")
+        clear_toasts(page)
+        camp_entry = [e for e in live(saved(page)["entries"]) if e.get("endDate")]
+        check("a camp week saves as one entry with its total", len(camp_entry) == 1 and camp_entry[0]["date"] == first_day and camp_entry[0]["endDate"] == last_day and camp_entry[0]["minutes"] == 2400 and camp_entry[0]["category"] == "program" and total_minutes(page) == before + 2400)
+        check("and shows as a stretch on the place page", "5 days, through" in page.locator(".entries").inner_text() and page.locator(".place-parts .tag text").text_content() == "40")
+        wait_js(page, "document.getElementById('pilot').textContent.startsWith('Synced')")
+        check("the stretch syncs with its last day", any(e.get("endDate") == last_day for e in live(github.record()["entries"])))
 
         # ---------- every screen, at phone widths, without sideways scroll ----------
         narrow = True
@@ -516,7 +574,7 @@ try:
         close_sheets(demo)
         demo.goto(BASE + "#/home")
         demo.get_by_role("button", name="Clear sample data").first.click()
-        wait_js(demo, "JSON.parse(localStorage.getItem('vr.state')).entries.every((e) => !e.sample)")
+        wait_js(demo, "JSON.parse(localStorage.getItem('ta.state')).entries.every((e) => !e.sample)")
         check("clearing the sample leaves nothing of it behind", not any(x.get("sample") for x in saved(demo)["entries"] + saved(demo)["places"] + saved(demo)["signoffs"]) and saved(demo)["profile"]["name"] != "Sample Student")
         ctx3.close()
 

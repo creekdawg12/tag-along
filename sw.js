@@ -1,7 +1,7 @@
-// Vet Rounds service worker: lets the app open, log hours and build the PDF with no signal.
+// Tag Along service worker: lets the app open, log hours and build the PDF with no signal.
 // Bump VERSION with every release so phones pick up the new files.
 const VERSION = '1.0.0';
-const CACHE = `vet-rounds-${VERSION}`;
+const CACHE = `tag-along-${VERSION}`;
 const SHELL = [
   './',
   'index.html',
@@ -42,7 +42,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('vet-rounds-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('tag-along-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

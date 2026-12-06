@@ -1,4 +1,4 @@
-// Vet Rounds building blocks: elements, icons, the ear tag, sheets and toasts.
+// Tag Along building blocks: elements, icons, the ear tag, sheets and toasts.
 // Nothing in here knows about the record.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

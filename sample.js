@@ -1,15 +1,15 @@
-// Made-up hours for trying the app out. Every place and person here is invented,
-// every item is marked as a sample, and the PDF stamps "Sample" across each page.
-import * as vr from './core.js';
+// Made-up hours for trying the app out: a high school junior's year and a half.
+// Every place and person here is invented, every item is marked as a sample,
+// and the PDF stamps "Sample" across each page.
+import * as ta from './core.js';
 
 export const SAMPLE_PROFILE = Object.freeze({
-  name: vr.SAMPLE_NAME,
+  name: ta.SAMPLE_NAME,
   school: 'Sample High School',
   gradYear: '',
   email: 'student@example.com',
   phone: '',
-  statement:
-    'I grew up around cattle and rescue dogs, and I want to practice mixed animal medicine in a rural community. These hours are how I am finding out what that work really takes.',
+  statement: 'I grew up around cattle and rescue dogs. I am a junior finding out whether veterinary medicine is my road, one Saturday at a time.',
 });
 
 function rng(seed) {
@@ -50,9 +50,9 @@ const NOTES = {
     ['Ran fecal floats and found roundworm eggs under the scope on my own.', true],
     ['Dental day. Charted while the tech scaled and polished.', false],
     ['A dog came in after eating chocolate. Watched the team work the case from start to finish.', true],
-    ['Helped position a hip series for radiographs and saw how sedation changes the plan.', false],
+    ['Watched the vet read a hip series on the screen and saw how sedation changes the plan.', false],
     ['Sat in on a hard talk about end of life care. Learned how much listening matters.', true],
-    ['Counted and labeled prescriptions with the tech, then restocked exam rooms.', false],
+    ['Restocked the exam rooms with the tech and learned what every drawer is for.', false],
     ['Puppy visits all morning. Practiced reading body language before reaching in.', false],
     ['Watched an ultrasound on a cat with kidney trouble and learned what the vet was looking for.', false],
     ['Prepped surgical packs and learned why every instrument has its place.', false],
@@ -80,11 +80,19 @@ const NOTES = {
     ['Groomed and tacked up for lessons, then walked beside a rider for an hour.', false],
     ['Learned to pick hooves and check for heat in the legs.', false],
   ],
-  lab: [
-    ['Ran egg counts on goat samples and entered the results.', false],
-    ['Presented our counts to the lab group on the last day.', true],
-  ],
 };
+
+// What a high school shadow sees and helps with at a small animal clinic.
+const CLINIC_TASKS = ['Observed exams', 'Observed surgery', 'Animal restraint', 'Patient care', 'Kennel care', 'Vaccines and treatments', 'Lab work', 'Dentistry', 'Cleaning and sanitation', 'Stocking supplies'];
+
+// One week of camp, a day at a time.
+const CAMP_DAYS = [
+  { tasks: ['Facility tour', 'Lecture or talk', 'Team building'], animals: ['small'], notes: 'First day of camp. Toured the teaching hospital and met the fourth year students who run the labs.' },
+  { tasks: ['Hands-on lab', 'Clinical skills practice'], animals: [], notes: 'Suture lab on practice pads. My simple interrupted stitches finally lay flat by the end.', highlight: true },
+  { tasks: ['Hands-on lab', 'Animal handling', 'Lecture or talk'], animals: ['small'], notes: 'Anatomy lab with a canine skeleton, then listened to real heart sounds on a teaching dog.' },
+  { tasks: ['Field trip', 'Animal handling', 'Hands-on lab'], animals: ['food', 'equine'], notes: 'Large animal day at the university farm. Learned to read a body condition score on beef cows.', highlight: true },
+  { tasks: ['Group project', 'Presentation'], animals: [], notes: 'Presented our case study to the whole camp. We got the diagnosis right.', highlight: true },
+];
 
 const SHOWS = [
   'District livestock show. Showed two heifers and helped younger members get ready for the ring.',
@@ -93,17 +101,17 @@ const SHOWS = [
 ];
 
 export function buildSample(now = new Date()) {
-  const state = vr.emptyState();
+  const state = ta.emptyState();
   const r = rng(20261);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const start = vr.addDays(today, -7 * 68);
+  const start = ta.addDays(today, -7 * 68);
   const at = (d, h = 18) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0, 0);
-  const place = (input) => vr.savePlace(state, { ...input, sample: true }, at(start, 9)).place;
+  const place = (input) => ta.savePlace(state, { ...input, sample: true }, at(start, 9)).place;
 
   const clinic = place({
-    name: 'Pine Hollow Animal Clinic (sample)', type: 'Veterinary clinic', city: 'Pine Hollow', region: 'MS', category: 'vet', role: 'Volunteer assistant',
+    name: 'Pine Hollow Animal Clinic (sample)', type: 'Veterinary clinic', city: 'Pine Hollow', region: 'MS', category: 'vet', role: 'Shadow and volunteer',
     supervisor: { name: 'Dr. Morgan Hale', title: 'DVM, owner', email: 'mhale@example.com', phone: '555-0142' },
-    duties: 'Shadowed and assisted in a three doctor small animal practice: restraint, kennel care, lab work, radiograph positioning, and observing exams, surgery and dentistry.',
+    duties: 'Shadowed three vets and helped the techs with restraint, kennel care and lab work. Watched exams, surgery and dental cleanings.',
   });
   const shelter = place({
     name: 'Second Chance Animal Shelter (sample)', type: 'Animal shelter or rescue', city: 'Pine Hollow', region: 'MS', category: 'animal', role: 'Kennel volunteer',
@@ -117,17 +125,22 @@ export function buildSample(now = new Date()) {
     name: 'Bright Path Therapeutic Riding (sample)', type: 'Stable or barn', city: 'Creekside', region: 'MS', category: 'animal', role: 'Barn volunteer',
     supervisor: { name: 'Pat Sullivan', title: 'Program director', email: 'psullivan@example.com', phone: '' },
   });
-  const lab = place({
-    name: 'University Summer Parasitology Program (sample)', type: 'Research lab', city: 'College Town', region: 'MS', category: 'research', role: 'Summer research student',
-    supervisor: { name: 'Dr. Sam Whitfield', title: 'PhD, lab director', email: 'swhitfield@example.com', phone: '' },
+  const camp = place({
+    name: 'State Vet School Summer Camp (sample)', type: 'Camp or program', city: 'College Town', region: 'MS', category: 'program', role: 'Camper',
+    supervisor: { name: 'Dr. Sam Whitfield', title: 'DVM, camp director', email: 'swhitfield@example.com', phone: '' },
+    duties: 'One week on a vet school campus: suture and anatomy labs, a large animal day, and a case study presented to the camp.',
   });
   const pantry = place({
-    name: 'County Food Pantry (sample)', type: 'Community organization', city: 'Pine Hollow', region: 'MS', category: 'volunteer', role: 'Volunteer',
+    name: 'County Food Pantry (sample)', type: 'Church or community group', city: 'Pine Hollow', region: 'MS', category: 'volunteer', role: 'Volunteer',
     supervisor: { name: 'Dana Price', title: 'Volunteer coordinator', email: '', phone: '555-0190' },
   });
   const club = place({
     name: 'County Livestock Club (sample)', type: 'School or club', city: 'Pine Hollow', region: 'MS', category: 'extracurricular', role: 'Member, club secretary',
     supervisor: { name: 'Lee Carter', title: 'Club advisor', email: '', phone: '' },
+  });
+  const store = place({
+    name: 'Hollow Creek Feed and Seed (sample)', type: 'Business', city: 'Pine Hollow', region: 'MS', category: 'employment', role: 'Summer stock clerk', recognition: 'paid',
+    supervisor: { name: 'Robin Hayes', title: 'Store manager', email: '', phone: '555-0133' },
   });
 
   const pick = (list, n) => {
@@ -144,69 +157,89 @@ export function buildSample(now = new Date()) {
     return { notes, highlight };
   };
   const add = (p, d, fields) => {
-    const res = vr.saveEntry(state, { placeId: p.id, date: vr.ymd(d), sample: true, ...fields }, at(d));
+    const stamp = fields.endDate ? ta.parseYmd(fields.endDate) : d;
+    const res = ta.saveEntry(state, { placeId: p.id, date: ta.ymd(d), sample: true, ...fields }, at(stamp));
     return res.ok ? res.entry : null;
   };
-  const clock = (h, m = 0) => `${vr.pad2(h)}:${vr.pad2(m)}`;
+  const clock = (h, m = 0) => `${ta.pad2(h)}:${ta.pad2(m)}`;
   let shows = 0;
+  let campDay = 0;
+  let fairLogged = false;
 
-  for (let d = start; d <= today; d = vr.addDays(d, 1)) {
+  for (let d = start; d <= today; d = ta.addDays(d, 1)) {
     const dow = d.getDay();
     const month = d.getMonth();
     const week = Math.floor((d - start) / (7 * 86400000));
     const summer = month === 5 || month === 6;
+    const campWeek = month === 6 && d.getDate() >= 13 && d.getDate() <= 19;
 
+    // Camp runs Monday to Friday of one July week, logged a day at a time.
+    if (campWeek && dow >= 1 && dow <= 5 && campDay < CAMP_DAYS.length) {
+      add(camp, d, { start: clock(8, 30), end: clock(16, 30), minutes: 480, category: 'program', ...CAMP_DAYS[campDay] });
+      campDay += 1;
+      continue;
+    }
     // Saturday mornings at the clinic, most weeks.
     if (dow === 6 && r() < 0.8) {
       const long = r() < 0.25;
-      add(clinic, d, { start: clock(8), end: clock(long ? 13 : 12), minutes: long ? 300 : 240, category: 'vet', animals: r() < 0.15 ? ['small', 'exotic'] : ['small'], tasks: pick(vr.TASKS.vet.slice(0, 11), 3 + Math.floor(r() * 2)), ...note('clinic', 0.16) });
+      add(clinic, d, { start: clock(8), end: clock(long ? 13 : 12), minutes: long ? 300 : 240, category: 'vet', animals: r() < 0.15 ? ['small', 'exotic'] : ['small'], tasks: pick(CLINIC_TASKS, 3 + Math.floor(r() * 2)), ...note('clinic', 0.16) });
     }
-    // Two summer weekdays at the clinic.
-    if (summer && (dow === 2 || dow === 4) && r() < 0.8) {
-      add(clinic, d, { start: clock(8), end: clock(14), minutes: 360, category: 'vet', animals: ['small'], tasks: pick(vr.TASKS.vet, 4), ...note('clinic', 0.2) });
+    // Two summer mornings a week at the clinic.
+    if (summer && !campWeek && (dow === 2 || dow === 4) && r() < 0.8) {
+      add(clinic, d, { start: clock(8), end: clock(12), minutes: 240, category: 'vet', animals: ['small'], tasks: pick(CLINIC_TASKS, 4), ...note('clinic', 0.2) });
+    }
+    // A summer job on Monday and Friday afternoons.
+    if (summer && !campWeek && (dow === 1 || dow === 5) && r() < 0.85) {
+      add(store, d, { start: clock(13), end: clock(17), minutes: 240, category: 'employment', tasks: pick(ta.TASKS.employment, 2) });
     }
     // Shelter on Wednesday evenings during school.
     if (!summer && dow === 3 && r() < 0.72) {
-      add(shelter, d, { start: clock(16, 30), end: clock(18, 30), minutes: 120, category: 'animal', animals: ['small'], tasks: pick(vr.TASKS.animal.slice(0, 8), 3), ...note('shelter', 0.12) });
+      add(shelter, d, { start: clock(16, 30), end: clock(18, 30), minutes: 120, category: 'animal', animals: ['small'], tasks: pick(ta.TASKS.animal.slice(0, 8), 3), ...note('shelter', 0.12) });
     }
-    // A farm work day about once a month, and a herd health day with the vet twice a year.
+    // A farm work day about once a month, and a herd health day with the vet now and then.
     if (dow === 0 && week % 4 === 1 && r() < 0.9) {
       const withVet = week % 24 === 5;
-      if (withVet) add(farm, d, { start: clock(7), end: clock(13), minutes: 360, category: 'vet', animals: ['food'], tasks: ['Farm calls', 'Animal restraint', 'Vaccines and treatments', 'Records and front desk'], ...note('farmVet', 1) });
+      if (withVet) add(farm, d, { start: clock(7), end: clock(13), minutes: 360, category: 'vet', animals: ['food'], tasks: ['Farm calls', 'Observed exams', 'Vaccines and treatments'], ...note('farmVet', 1) });
       else add(farm, d, { start: clock(7), end: clock(12), minutes: 300, category: 'animal', animals: ['food'], tasks: pick(['Feeding and watering', 'Herd work', 'Handling and restraint', 'Giving medication', 'Transport'], 3), ...note('farm', 0.3) });
     }
     // The riding program runs in spring and fall.
     if (dow === 0 && week % 2 === 0 && [2, 3, 4, 8, 9, 10].includes(month) && r() < 0.8) {
       add(barn, d, { start: clock(14), end: clock(17), minutes: 180, category: 'animal', animals: ['equine'], tasks: pick(['Grooming', 'Riding and groundwork', 'Feeding and watering', 'Cleaning enclosures', 'Handling and restraint'], 3), ...note('barn', 0.2) });
     }
-    // Two weeks of summer research.
-    if (month === 6 && d.getDate() >= 8 && d.getDate() <= 19 && dow >= 1 && dow <= 5) {
-      add(lab, d, { start: clock(9), end: clock(15), minutes: 360, category: 'research', animals: ['food', 'lab'], tasks: pick(vr.TASKS.research, 3), ...note('lab', 0.35) });
-    }
     // Food pantry on the second Saturday afternoon.
     if (dow === 6 && d.getDate() >= 8 && d.getDate() <= 14 && r() < 0.85) {
-      add(pantry, d, { start: clock(13), end: clock(16), minutes: 180, category: 'volunteer', tasks: pick(vr.TASKS.volunteer, 2) });
+      add(pantry, d, { start: clock(13), end: clock(16), minutes: 180, category: 'volunteer', tasks: pick(ta.TASKS.volunteer, 2) });
     }
     // Club meeting on the first Monday, plus two show days a year.
     if (dow === 1 && d.getDate() <= 7 && !summer) {
       add(club, d, { start: clock(18), end: clock(19, 30), minutes: 90, category: 'extracurricular', tasks: r() < 0.4 ? ['Meeting', 'Leadership role'] : ['Meeting'] });
     }
     if (dow === 5 && (month === 1 || month === 9) && d.getDate() >= 15 && d.getDate() <= 21) {
-      add(club, d, { start: clock(7), end: clock(15), minutes: 480, category: 'extracurricular', tasks: ['Competition', 'Community project'], notes: SHOWS[shows % SHOWS.length], highlight: shows === 0 });
+      add(club, d, { start: clock(7), end: clock(15), minutes: 480, category: 'extracurricular', tasks: ['Game or competition', 'Service project'], notes: SHOWS[shows % SHOWS.length], highlight: shows === 0 });
       shows += 1;
+    }
+    // Fair week, added afterward as one entry for the whole stretch.
+    if (!fairLogged && month === 8 && dow === 1 && d.getDate() >= 8 && d.getDate() <= 14 && ta.addDays(d, 5) <= today) {
+      add(club, d, { endDate: ta.ymd(ta.addDays(d, 5)), minutes: 26 * 60, category: 'extracurricular', animals: [], tasks: ['Game or competition', 'Event planning', 'Service project'], notes: 'County fair week. Showed in the evenings and ran the club barn tours for grade school classes.' });
+      fairLogged = true;
     }
   }
 
-  // Sign-offs: the clinic twice, the shelter and the barn once each. Recent hours stay unsigned.
+  // Sign-offs: the clinic twice, then the shelter, barn, farm and camp. Recent hours stay unsigned.
   const sign = (p, signer, title, from, to, seed) => {
-    const ids = vr.live(state.entries).filter((e) => e.placeId === p.id && e.date >= vr.ymd(from) && e.date <= vr.ymd(to)).map((e) => e.id);
-    if (ids.length) vr.addSignoff(state, { placeId: p.id, entryIds: ids, signer, title, strokes: scribble(seed), ratio: 3, sample: true }, at(vr.addDays(to, 1), 12));
+    const ids = ta.live(state.entries).filter((e) => e.placeId === p.id && e.date >= ta.ymd(from) && e.date <= ta.ymd(to)).map((e) => e.id);
+    if (ids.length) ta.addSignoff(state, { placeId: p.id, entryIds: ids, signer, title, strokes: scribble(seed), ratio: 3, sample: true }, at(ta.addDays(to, 1), 12));
   };
-  sign(clinic, 'Dr. Morgan Hale', 'DVM, owner', start, vr.addDays(today, -7 * 30), 11);
-  sign(clinic, 'Dr. Morgan Hale', 'DVM, owner', vr.addDays(today, -7 * 30 + 1), vr.addDays(today, -7 * 5), 12);
-  sign(shelter, 'Jamie Ortiz', 'Shelter manager', start, vr.addDays(today, -7 * 12), 21);
-  sign(barn, 'Pat Sullivan', 'Program director', start, vr.addDays(today, -7 * 8), 31);
-  sign(farm, 'Chris Dalton', 'Owner', start, vr.addDays(today, -7 * 20), 41);
+  sign(clinic, 'Dr. Morgan Hale', 'DVM, owner', start, ta.addDays(today, -7 * 30), 11);
+  sign(clinic, 'Dr. Morgan Hale', 'DVM, owner', ta.addDays(today, -7 * 30 + 1), ta.addDays(today, -7 * 5), 12);
+  sign(shelter, 'Jamie Ortiz', 'Shelter manager', start, ta.addDays(today, -7 * 12), 21);
+  sign(barn, 'Pat Sullivan', 'Program director', start, ta.addDays(today, -7 * 8), 31);
+  sign(farm, 'Chris Dalton', 'Owner', start, ta.addDays(today, -7 * 20), 41);
+  const campEntries = ta.live(state.entries).filter((e) => e.placeId === camp.id);
+  if (campEntries.length) {
+    const lastCampDay = ta.parseYmd(campEntries[campEntries.length - 1].date);
+    ta.addSignoff(state, { placeId: camp.id, entryIds: campEntries.map((e) => e.id), signer: 'Dr. Sam Whitfield', title: 'DVM, camp director', strokes: scribble(51), ratio: 3, sample: true }, at(lastCampDay, 17));
+  }
 
   return state;
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Vet Rounds",
-  "short_name": "Vet Rounds",
-  "description": "A pre-vet hours log with supervisor sign-offs and a polished PDF record.",
+  "name": "Tag Along",
+  "short_name": "Tag Along",
+  "description": "An experience log for high school, with supervisor sign-offs and a polished PDF record.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

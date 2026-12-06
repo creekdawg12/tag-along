@@ -1,4 +1,4 @@
-/* Vet Rounds. White and steel, black type, and the ear tags carry all the color. */
+/* Tag Along. White and steel, black type, and the ear tags carry all the color. */
 
 @font-face { font-family: 'Besley'; src: url('fonts/besley-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Libre Franklin'; src: url('fonts/libre-franklin-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
@@ -21,13 +21,13 @@
   /* The six experience types, in their fixed order. Checked for color-blind separation; do not swap or re-tint. */
   --c-vet: #257de0;
   --c-animal: #f47230;
-  --c-research: #00b894;
+  --c-program: #00b894;
   --c-volunteer: #f2a600;
   --c-employment: #ee7fac;
   --c-extracurricular: #008a17;
   --on-vet: #ffffff;
   --on-animal: #ffffff;
-  --on-research: #0b0b0b;
+  --on-program: #0b0b0b;
   --on-volunteer: #0b0b0b;
   --on-employment: #ffffff;
   --on-extracurricular: #ffffff;
@@ -48,18 +48,18 @@
     --pen: #c3cbff;
     --c-vet: #338ced;
     --c-animal: #e76624;
-    --c-research: #00a888;
+    --c-program: #00a888;
     --c-volunteer: #d28e05;
     --c-employment: #e24d8b;
     --c-extracurricular: #0aac23;
-    --on-research: #ffffff;
+    --on-program: #ffffff;
     --on-volunteer: #ffffff;
   }
 }
 
 .c-vet { --c: var(--c-vet); --on: var(--on-vet); }
 .c-animal { --c: var(--c-animal); --on: var(--on-animal); }
-.c-research { --c: var(--c-research); --on: var(--on-research); }
+.c-program { --c: var(--c-program); --on: var(--on-program); }
 .c-volunteer { --c: var(--c-volunteer); --on: var(--on-volunteer); }
 .c-employment { --c: var(--c-employment); --on: var(--on-employment); }
 .c-extracurricular { --c: var(--c-extracurricular); --on: var(--on-extracurricular); }
@@ -301,6 +301,9 @@ select { padding-right: 40px; background-image: linear-gradient(45deg, transpare
 .field > .link, .field > .inline { justify-self: start; }
 .field > .inline { width: 100%; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 359px) {
+  .pair.dates { grid-template-columns: 1fr; } /* two date fields side by side clip the year on the smallest phones */
+}
 .inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; }
 .addrow { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
 
@@ -345,6 +348,8 @@ input.hours-input::-webkit-outer-spin-button, input.hours-input::-webkit-inner-s
 .helper dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 15px; }
 .helper dt { color: var(--ink-2); }
 .helper dd { margin: 0; overflow-wrap: anywhere; }
+.helper dd small { display: block; color: var(--ink-2); font-size: 13px; }
+.helper dd small.over { color: var(--bad); font-weight: 600; }
 .helper .actions { margin-top: 12px; }
 @media (max-width: 430px) {
   .helper dl { grid-template-columns: 1fr; gap: 0; }

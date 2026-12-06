@@ -1,4 +1,4 @@
-"""Smoke test of Vet Rounds in WebKit (the engine behind iPhone Safari), via WebKitGTK and WebDriver.
+"""Smoke test of Tag Along in WebKit (the engine behind iPhone Safari), via WebKitGTK and WebDriver.
 
     python3 tests/browser/webkit_smoke.py <app folder> <folder for screenshots>
 
@@ -14,6 +14,7 @@ import shutil
 import sys
 import threading
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 from selenium import webdriver
@@ -25,7 +26,7 @@ from selenium.webdriver.webkitgtk.service import Service
 
 APP_DIR, SHOTS = Path(sys.argv[1]), Path(sys.argv[2])
 SHOTS.mkdir(parents=True, exist_ok=True)
-WORK = Path("/tmp/vr-webkit")
+WORK = Path("/tmp/ta-webkit")
 APP_PORT, API_PORT = 8766, 9001
 results = []
 
@@ -61,7 +62,7 @@ class Api(http.server.BaseHTTPRequestHandler):
     def route(self):
         if self.headers.get("Authorization") != "Bearer good-token":
             return self.send(401, {"message": "Bad credentials"})
-        m = re.match(r"/repos/creekdawg12/vet-rounds-data/contents/([^?]+)", self.path)
+        m = re.match(r"/repos/creekdawg12/tag-along-data/contents/([^?]+)", self.path)
         if m and self.command == "GET":
             path = m.group(1)
             if path not in FILES:
@@ -75,8 +76,8 @@ class Api(http.server.BaseHTTPRequestHandler):
             FILES[path] = base64.b64decode(body["content"]).decode()
             PUTS.append(body["message"])
             return self.send(200, {"content": {"sha": sha(FILES[path])}})
-        if self.path == "/repos/creekdawg12/vet-rounds-data":
-            return self.send(200, {"full_name": "creekdawg12/vet-rounds-data"})
+        if self.path == "/repos/creekdawg12/tag-along-data":
+            return self.send(200, {"full_name": "creekdawg12/tag-along-data"})
         return self.send(404, {"message": "Not Found"})
 
     do_GET = route
@@ -132,7 +133,7 @@ def main():
     one = lambda css: driver.find_element(By.CSS_SELECTOR, css)
     text = lambda css: js("const e = document.querySelector(arguments[0]); return e ? e.innerText : null;", css)
     click_text = lambda css, label: js("const b = [...document.querySelectorAll(arguments[0])].find((n) => n.textContent.trim() === arguments[1]); if (!b) return false; b.click(); return true;", css, label)
-    saved = lambda: json.loads(js("return localStorage.getItem('vr.state')"))
+    saved = lambda: json.loads(js("return localStorage.getItem('ta.state')"))
     live = lambda items: [x for x in items if not x.get("deleted")]
     gone = lambda css: wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, css))
     base = f"http://127.0.0.1:{APP_PORT}/"
@@ -151,7 +152,7 @@ def main():
         click_text(".welcome .btn", "Log your first hours")
         wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "dialog.sheet[open]"))
         check("WebKit: the sheet opens as a modal dialog", js("return document.querySelector('dialog.sheet').matches(':modal')"))
-        one("dialog input[placeholder='Clinic, shelter, farm, lab']").send_keys("Pine Hollow Animal Clinic")
+        one("dialog input[placeholder='Clinic, shelter, camp, club']").send_keys("Pine Hollow Animal Clinic")
         one("dialog input[placeholder='Dr. Jane Smith']").send_keys("Dr. Morgan Hale")
         click_text("dialog .sheet-foot .btn", "Save place")
         wait.until(lambda d: text("dialog.sheet[open] h2") == "Log hours")
@@ -169,6 +170,14 @@ def main():
         check("WebKit: the toast sits in the top layer", js("return document.getElementById('toasts').matches(':popover-open')"))
         box = js("const r = document.getElementById('toasts').getBoundingClientRect(); return [Math.round(r.y), Math.round(r.height), innerHeight];")
         check("WebKit: the toast is a small strip near the bottom", box[1] < 140 and box[0] > box[2] * 0.55, str(box))
+        js("document.getElementById('toasts').replaceChildren()")
+        one("#open-settings").click()
+        wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "dialog .rows"))
+        js("[...document.querySelectorAll('dialog .row')].find((n) => n.textContent.includes('Goals and timer')).click()")
+        wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "dialog .goal-grid"))
+        one("dialog .goal input").send_keys("480")
+        click_text("dialog .sheet-foot .btn", "Save")
+        gone("dialog")
         js("document.getElementById('toasts').replaceChildren()")
         check("WebKit: the goal meter is tinted from its color", js("const m = document.querySelector('.meter'); return getComputedStyle(m).backgroundColor !== getComputedStyle(document.querySelector('.meter i')).backgroundColor && m.getBoundingClientRect().height === 8"))
 
@@ -243,6 +252,41 @@ def main():
         wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, ".entry"))
         check("WebKit: the log lists visits with their hours on tags", len(q(".entry .tag text")) > 50)
         driver.save_screenshot(str(SHOTS / "36-webkit-log.png"))
+
+        # A camp week as one entry, then the application helper.
+        driver.get(base + "#/home")
+        wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, ".hero-figure"))
+        before = len(live(saved()["entries"]))
+        one("#tabs .add").click()
+        wait.until(lambda d: text("dialog.sheet[open] h2") == "Log hours")
+        click_text("dialog .picks .pick", "More than one day")
+        wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, "dialog input[type=date]")) == 2)
+        check("WebKit: a stretch of days starts with empty hours", one("dialog .hours-input").get_attribute("value") == "")
+        set_date = "const i = document.querySelectorAll('dialog input[type=date]')[arguments[0]]; i.value = arguments[1]; i.dispatchEvent(new Event('change', { bubbles: true })); return document.querySelectorAll('dialog input[type=date]')[1].value;"
+        first_day, last_day = str(date.today() - timedelta(days=9)), str(date.today() - timedelta(days=5))
+        check("WebKit: the last day follows the first", js(set_date, 0, first_day) == first_day)
+        js(set_date, 1, last_day)
+        one("dialog .hours-input").send_keys("40")
+        time.sleep(0.2)
+        driver.save_screenshot(str(SHOTS / "37-webkit-stretch.png"))
+        click_text("dialog .sheet-foot .btn", "Save")
+        gone("dialog")
+        added = [x for x in live(saved()["entries"]) if x.get("endDate") and not x.get("sample")]
+        check("WebKit: the stretch is stored with both days and its total", len(live(saved()["entries"])) == before + 1 and len(added) == 1 and added[0]["date"] == first_day and added[0]["endDate"] == last_day and added[0]["minutes"] == 2400, json.dumps(added)[:200])
+        js("document.getElementById('toasts').replaceChildren()")
+        driver.get(base + "#/share")
+        wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, ".checks"))
+        click_text("main .btn", "Open the application helper")
+        wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "dialog .helper"))
+        helper = text("dialog .helper") or ""
+        check("WebKit: the helper opens on the college view", all(k in helper for k in ["Position", "of 150 characters", "Grades", "Hours per week", "Weeks per year"]), helper[:200])
+        driver.save_screenshot(str(SHOTS / "38-webkit-helper.png"))
+        js("[...document.querySelectorAll('dialog label.chip')].find((n) => n.textContent === 'Vet school, later').querySelector('input').click()")
+        wait.until(lambda d: "Average weekly hours" in (text("dialog .helper") or ""))
+        check("WebKit: and switches to the vet school view", "Experience type" in text("dialog .helper"))
+        js("document.querySelector('dialog .sheet-head .iconbtn').click()")
+        gone("dialog")
+
         wide = []
         for view in ("home", "log", "places", "share"):
             driver.get(base + f"#/{view}")

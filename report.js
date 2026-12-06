@@ -1,6 +1,6 @@
-// Vet Rounds PDF: lays the record out on letter pages.
+// Tag Along PDF: lays the record out on letter pages.
 // jsPDF and the font files are handed in, so the same code runs in the browser and in Node tests.
-import * as vr from './core.js';
+import * as ta from './core.js';
 
 export const FONTS = Object.freeze([
   { file: 'Besley-Bold.ttf', family: 'Besley', style: 'bold' },
@@ -25,8 +25,8 @@ const DARK = [11, 11, 11];
 const PEN = [26, 34, 82];
 const NEUTRAL_BAR = [92, 99, 106];
 // The same six colors the app uses, in the same fixed order. Text on a color is white or near black, whichever reads better.
-const CAT = { vet: [37, 125, 224], animal: [244, 114, 48], research: [0, 184, 148], volunteer: [242, 166, 0], employment: [238, 127, 172], extracurricular: [0, 138, 23] };
-const ON = { vet: WHITE, animal: WHITE, research: DARK, volunteer: DARK, employment: WHITE, extracurricular: WHITE };
+const CAT = { vet: [37, 125, 224], animal: [244, 114, 48], program: [0, 184, 148], volunteer: [242, 166, 0], employment: [238, 127, 172], extracurricular: [0, 138, 23] };
+const ON = { vet: WHITE, animal: WHITE, program: DARK, volunteer: DARK, employment: WHITE, extracurricular: WHITE };
 
 // The fonts carry Latin letters only. Anything else (emoji and the like) is dropped so it cannot print as an empty box.
 const DROP = /[^ -~ -ſ‐-―‘-„•…′″€™\n]/g;
@@ -53,8 +53,8 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
   }
   doc.setLineJoin('round');
 
-  const sum = vr.summarize(state, { from: opt.from, to: opt.to });
-  const sample = vr.hasSample(state);
+  const sum = ta.summarize(state, { from: opt.from, to: opt.to });
+  const sample = ta.hasSample(state);
   const who = pdfText(state.profile.name) || 'Experience record';
   let y = PAGE.top;
 
@@ -183,13 +183,13 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
 
   // ----- page one: who, and the record at a glance -----
   const total = sum.totalMinutes;
-  const vetMinutes = sum.byCategory[0].minutes;
-  const animalMinutes = sum.byCategory[1].minutes;
+  // The two experience types with the most hours get a headline figure each.
+  const lead = [...sum.byCategory].filter((c) => c.minutes > 0).sort((a, b) => b.minutes - a.minutes).slice(0, 2);
 
   put(fit(who, W, F.name), PAGE.left, y + 22, F.name);
   y += 40;
-  put('Veterinary and animal experience record', PAGE.left, y, { font: 'Franklin', style: 'normal', size: 11.5 }, INK);
-  const span = sum.first ? vr.fmtSpan(sum.first, sum.last) : '';
+  put('Experience record', PAGE.left, y, { font: 'Franklin', style: 'normal', size: 11.5 }, INK);
+  const span = sum.first ? ta.fmtSpan(sum.first, sum.last) : '';
   if (span) put(span, RIGHT, y, { font: 'Franklin', style: 'normal', size: 11.5 }, SECOND, 'right');
   y += 15;
   const p = state.profile;
@@ -221,11 +221,10 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
   } else {
     // Headline figures.
     const tiles = [
-      [vr.fmtHours(total), 'Total hours'],
-      [vr.fmtHours(vetMinutes), 'With a veterinarian'],
-      [vr.fmtHours(animalMinutes), 'Animal experience'],
+      [ta.fmtHours(total), 'Total hours'],
+      ...lead.map((c) => [ta.fmtHours(c.minutes), c.full]),
       [String(sum.placeCount), sum.placeCount === 1 ? 'Place' : 'Places'],
-      [vr.fmtHours(sum.signedMinutes), 'Signed off'],
+      [ta.fmtHours(sum.signedMinutes), 'Signed off'],
     ];
     const tw = W / tiles.length;
     tiles.forEach(([value, label], i) => {
@@ -238,9 +237,9 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
       put(label, x, y + 30, F.small, SECOND);
     });
     y += 52;
-    const months = vr.monthKey(sum.first) === vr.monthKey(sum.last) ? 1 : sum.byMonth.length;
-    const glance = `${vr.plural(sum.sessions, 'visit')} on ${vr.plural(sum.days, 'day')} over ${vr.plural(months, 'month')}` +
-      (sum.byAnimal.length ? `, across ${vr.plural(sum.byAnimal.length, 'animal type')}` : '') +
+    const months = ta.monthKey(sum.first) === ta.monthKey(sum.last) ? 1 : sum.byMonth.length;
+    const glance = `${ta.plural(sum.sessions, 'entry', 'entries')} over ${ta.plural(months, 'month')}` +
+      (sum.byAnimal.length ? `, across ${ta.plural(sum.byAnimal.length, 'animal type')}` : '') +
       `. ${sum.signedMinutes > 0 ? `${Math.round((sum.signedMinutes / total) * 100)}% of the hours carry a supervisor's signature.` : ''}`;
     put(glance, PAGE.left, y, F.body, SECOND);
     y += 28;
@@ -267,14 +266,14 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
       const x = PAGE.left + (i % 3) * colW;
       const yy = y + Math.floor(i / 3) * 27;
       tag(x, yy - 9.5, 9.5, 11.4, CAT[c.id]);
-      put(c.name, x + 15, yy, F.bodyBold);
-      put(`${vr.hoursWord(c.minutes)}, ${vr.plural(c.sessions, 'visit')}`, x + 15, yy + 11.5, F.small, SECOND);
+      put(c.full, x + 15, yy, F.bodyBold);
+      put(`${ta.hoursWord(c.minutes)}, ${ta.plural(c.sessions, 'entry', 'entries')}`, x + 15, yy + 11.5, F.small, SECOND);
     });
     y += Math.ceil(parts.length / 3) * 27 + 14;
 
     // Hours over time, stacked by type.
     need(160);
-    const series = vr.bucket(vr.recentMonths(sum.byMonth, Infinity, 6));
+    const series = ta.bucket(ta.recentMonths(sum.byMonth, Infinity, 6));
     put(`Hours by ${series.unit}`, PAGE.left, y + 10, F.h2);
     y += 24;
     const plotH = 112;
@@ -282,7 +281,7 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
     const plotX = PAGE.left + axisW;
     const plotW = W - axisW;
     const peak = Math.max(...series.items.map((m) => m.total), 60);
-    const scale = vr.niceScale(peak / 60);
+    const scale = ta.niceScale(peak / 60);
     for (const t of scale.ticks) {
       const ty = y + plotH - (t / scale.max) * plotH;
       hair(ty, plotX, RIGHT, t === 0 ? RULE : HAIR, t === 0 ? 0.7 : 0.5);
@@ -294,7 +293,7 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
     series.items.forEach((m, i) => {
       const x = plotX + i * slot + (slot - cw) / 2;
       let base = y + plotH;
-      const stack = vr.CATEGORIES.filter((c) => m.parts[c.id] > 0);
+      const stack = ta.CATEGORIES.filter((c) => m.parts[c.id] > 0);
       stack.forEach((c, k) => {
         const h = (m.parts[c.id] / 60 / scale.max) * plotH;
         const trim = k > 0 && h > 2.4 ? 1.4 : 0;
@@ -306,16 +305,14 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
     });
     y += plotH + 40;
 
-    // Animal types on the left, places on the right.
+    // Animal types on the left, places on the right. A record with no animal hours
+    // (clubs, service and jobs only) gives the places the whole width.
     need(150);
-    const half = (W - 28) / 2;
+    const withAnimals = sum.byAnimal.length > 0;
+    const half = withAnimals ? (W - 28) / 2 : W;
     const top = y;
-    put('Animal types', PAGE.left, y + 10, F.h2);
+    if (withAnimals) put('Animal types', PAGE.left, y + 10, F.h2);
     let ly = y + 28;
-    if (!sum.byAnimal.length) {
-      put('No animal types were recorded.', PAGE.left, ly, F.small, SECOND);
-      ly += 14;
-    }
     const maxAnimal = Math.max(...sum.byAnimal.map((a) => a.minutes), 1);
     const labelW = 96;
     const valueW = 34;
@@ -325,31 +322,31 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
       fill(NEUTRAL_BAR);
       doc.roundedRect(PAGE.left + labelW, ly - 7, bw, 8, 2, 2, 'F');
       doc.rect(PAGE.left + labelW, ly - 7, Math.min(2, bw), 8, 'F');
-      put(vr.fmtHours(a.minutes), PAGE.left + labelW + bw + 5, ly, F.smallBold);
+      put(ta.fmtHours(a.minutes), PAGE.left + labelW + bw + 5, ly, F.smallBold);
       ly += 15.5;
     }
     if (sum.byAnimal.length) {
       ly += 2;
-      for (const line of wrap('Hours of every visit that involved the animal type. A visit can count toward more than one.', half, F.tiny)) {
+      for (const line of wrap('Hours of every entry that involved the animal type. An entry can count toward more than one.', half, F.tiny)) {
         put(line, PAGE.left, ly, F.tiny, SECOND);
         ly += 9.5;
       }
     }
 
-    const rx = PAGE.left + half + 28;
+    const rx = withAnimals ? PAGE.left + half + 28 : PAGE.left;
     put('Places', rx, top + 10, F.h2);
     let ry = top + 28;
-    const shown = sum.byPlace.slice(0, 7);
+    const shown = sum.byPlace.slice(0, sum.byPlace.length <= 8 ? 8 : 7);
     for (const pp of shown) {
-      const hours = vr.fmtHours(pp.minutes);
+      const hours = ta.fmtHours(pp.minutes);
       put(fit(pp.place.name, half - widthOf(hours, F.smallBold) - 12, F.small), rx, ry, F.small);
       put(hours, rx + half, ry, F.smallBold, INK, 'right');
       ry += 15.5;
     }
     if (sum.byPlace.length > shown.length) {
       const rest = sum.byPlace.slice(shown.length);
-      put(`and ${vr.plural(rest.length, 'more place')}`, rx, ry, F.small, SECOND);
-      put(vr.fmtHours(rest.reduce((n, x) => n + x.minutes, 0)), rx + half, ry, F.smallBold, INK, 'right');
+      put(`and ${ta.plural(rest.length, 'more place')}`, rx, ry, F.small, SECOND);
+      put(ta.fmtHours(rest.reduce((n, x) => n + x.minutes, 0)), rx + half, ry, F.smallBold, INK, 'right');
       ry += 15.5;
     }
     y = Math.max(ly, ry) + 6;
@@ -358,18 +355,18 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
   // ----- each place: who supervised, what was done, and the sign-offs -----
   if (opt.places && sum.byPlace.length) {
     newPage();
-    heading('Experience by place', 'Hours are grouped the way the VMCAS application asks for them: by place and by experience type.');
-    const signoffs = vr.live(state.signoffs);
+    heading('Experience by place', 'Each place, with who supervised, what the work was, and the hours by type.');
+    const signoffs = ta.live(state.signoffs);
     for (const pp of sum.byPlace) {
       const pl = pp.place;
       const sup = pl.supervisor;
       const supLine = [[sup.name, sup.title].filter(Boolean).join(', '), opt.contacts ? sup.email : '', opt.contacts ? sup.phone : ''].filter(Boolean);
-      const duties = pl.duties || vr.dutiesFromTasks(pp.tasks.slice(0, 8).map(([name]) => name));
+      const duties = pl.duties || ta.dutiesFromTasks(pp.tasks.slice(0, 8).map(([name]) => name));
       const dutyLines = duties ? wrap(duties, W - 76, F.small) : [];
-      const animals = pp.animals.map((id) => vr.animalOf(id).name).join(', ');
+      const animals = pp.animals.map((id) => ta.animalOf(id).name).join(', ');
       const signs = signoffs
         .filter((s) => s.placeId === pl.id)
-        .map((s) => ({ s, minutes: vr.signoffMinutes(state, s, sum.signed), visits: s.items.filter((it) => sum.signed.get(it.id) === s).length }))
+        .map((s) => ({ s, minutes: ta.signoffMinutes(state, s, sum.signed), count: s.items.filter((it) => sum.signed.get(it.id) === s).length }))
         .filter((x) => x.minutes > 0)
         .sort((a, b) => String(a.s.signedAt).localeCompare(String(b.s.signedAt)));
       const signH = opt.signatures ? signs.length * 34 : signs.length ? 13 : 0;
@@ -377,17 +374,17 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
       const blockH = 30 + pp.parts.length * 13 + rows * 12.5 + dutyLines.length * 11.5 + signH + 22;
       need(Math.min(blockH, FLOOR - PAGE.top));
 
-      const hours = vr.hoursWord(pp.minutes);
+      const hours = ta.hoursWord(pp.minutes);
       put(fit(pl.name, W - widthOf(hours, { font: 'Franklin', style: 'bold', size: 11.5 }) - 16, { font: 'Franklin', style: 'bold', size: 11.5 }), PAGE.left, y + 9, { font: 'Franklin', style: 'bold', size: 11.5 });
       put(hours, RIGHT, y + 9, { font: 'Franklin', style: 'bold', size: 11.5 }, INK, 'right');
       y += 22;
-      put([pl.type, vr.placeLine(pl)].filter(Boolean).join(', '), PAGE.left, y, F.small, SECOND);
-      put(`${vr.plural(pp.sessions, 'visit')}, ${vr.fmtDateSpan(pp.first, pp.last)}`, RIGHT, y, F.small, SECOND, 'right');
+      put([pl.type, ta.placeLine(pl)].filter(Boolean).join(', '), PAGE.left, y, F.small, SECOND);
+      put(`${ta.plural(pp.sessions, 'entry', 'entries')}, ${ta.fmtDateSpan(pp.first, pp.last)}`, RIGHT, y, F.small, SECOND, 'right');
       y += 15;
       for (const part of pp.parts) {
         tag(PAGE.left, y - 8.4, 8.4, 10, CAT[part.id]);
-        put(vr.categoryOf(part.id).name, PAGE.left + 13, y, F.smallBold);
-        put(`${vr.hoursWord(part.minutes)}, about ${vr.weeklyWord(part.weeklyMinutes)} a week over ${vr.plural(part.weeks, 'week')}`, PAGE.left + 13 + widthOf(vr.categoryOf(part.id).name, F.smallBold) + 9, y, F.small, SECOND);
+        put(ta.categoryOf(part.id).full, PAGE.left + 13, y, F.smallBold);
+        put(`${ta.hoursWord(part.minutes)}, about ${ta.weeklyWord(part.activeWeeklyMinutes)} a week in ${ta.plural(part.activeWeeks, 'week')}`, PAGE.left + 13 + widthOf(ta.categoryOf(part.id).full, F.smallBold) + 9, y, F.small, SECOND);
         y += 13;
       }
       y += 2;
@@ -412,18 +409,18 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
         y += 1;
       }
       if (signs.length && opt.signatures) {
-        for (const { s, minutes, visits } of signs) {
+        for (const { s, minutes, count } of signs) {
           need(34);
           put('Signed off', PAGE.left, y + 16, F.small, SECOND);
           const sw = signature(s, PAGE.left + 76, y + 1, 24);
           hair(y + 27, PAGE.left + 76, PAGE.left + 76 + Math.max(sw, 84), RULE, 0.5);
           const tx = PAGE.left + 76 + Math.max(sw, 84) + 14;
           put(fit([s.signer, s.title].filter(Boolean).join(', '), RIGHT - tx, F.smallBold), tx, y + 12, F.smallBold);
-          put(`${vr.fmtStamp(s.signedAt)}, for ${vr.hoursWord(minutes)} across ${vr.plural(visits, 'visit')}`, tx, y + 23.5, F.small, SECOND);
+          put(`${ta.fmtStamp(s.signedAt)}, for ${ta.hoursWord(minutes)} across ${ta.plural(count, 'entry', 'entries')}`, tx, y + 23.5, F.small, SECOND);
           y += 34;
         }
       } else if (signs.length) {
-        row('Signed off', `${vr.hoursWord(pp.signedMinutes)} of ${vr.fmtHours(pp.minutes)}`);
+        row('Signed off', `${ta.hoursWord(pp.signedMinutes)} of ${ta.fmtHours(pp.minutes)}`);
       }
       y += 8;
       hair(y);
@@ -434,8 +431,8 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
   // ----- the full log -----
   if (opt.log && sum.entries.length) {
     newPage();
-    heading('Detailed log', `${vr.plural(sum.sessions, 'visit')}, oldest first. A check marks hours the supervisor signed off.`);
-    const places = new Map(vr.live(state.places).map((pl) => [pl.id, pl]));
+    heading('Detailed log', `${ta.plural(sum.sessions, 'entry', 'entries')}, oldest first. A check marks hours the supervisor signed off.`);
+    const places = new Map(ta.live(state.places).map((pl) => [pl.id, pl]));
     const col = { date: PAGE.left, place: PAGE.left + 60, type: PAGE.left + 182, what: PAGE.left + 262, hours: RIGHT - 44, signed: RIGHT - 9 };
     const widths = { place: 114, type: 62, what: col.hours - 32 - col.what };
     const head = () => {
@@ -457,19 +454,20 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
       const placeLines = wrap(pl ? pl.name : 'Removed place', widths.place, F.small).slice(0, 3);
       const taskLines = e.tasks.length ? wrap(e.tasks.join(', '), widths.what, F.small) : [];
       const noteLines = opt.notes && e.notes ? wrap(e.notes, widths.what, { ...F.quote, size: 8.5 }) : [];
-      const typeLines = wrap(vr.categoryOf(e.category).name, widths.type, F.small);
-      const lines = Math.max(placeLines.length, typeLines.length, taskLines.length + noteLines.length, 1);
+      const typeLines = wrap(ta.categoryOf(e.category).name, widths.type, F.small);
+      const dateLines = e.endDate ? [`${ta.fmtDate(e.date, { year: e.date.slice(0, 4) !== e.endDate.slice(0, 4) })} to`, ta.fmtDate(e.endDate)] : [ta.fmtDate(e.date)];
+      const lines = Math.max(placeLines.length, typeLines.length, dateLines.length, taskLines.length + noteLines.length, 1);
       if (need((lines - 1) * LH + 9)) {
         y += 8;
         head();
       }
-      put(vr.fmtDate(e.date), col.date, y, F.small);
+      dateLines.forEach((line, i) => put(line, col.date, y + i * LH, F.small));
       placeLines.forEach((line, i) => put(line, col.place, y + i * LH, F.small));
       tag(col.type, y - 7.8, 7.6, 9.1, CAT[e.category]);
       typeLines.forEach((line, i) => put(line, col.type + 11.5, y + i * LH, F.small));
       taskLines.forEach((line, i) => put(line, col.what, y + i * LH, F.small));
       noteLines.forEach((line, i) => put(line, col.what, y + (taskLines.length + i) * LH, { ...F.quote, size: 8.5 }, SECOND));
-      put(vr.fmtHours(e.minutes), col.hours, y, F.smallBold, INK, 'right');
+      put(ta.fmtHours(e.minutes), col.hours, y, F.smallBold, INK, 'right');
       if (sum.signed.has(e.id)) check(col.signed - 8, y - 7, 7.5);
       const bottom = y + (lines - 1) * LH + 6;
       hair(bottom);
@@ -478,13 +476,13 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
     y += 2;
     need(16);
     put('Total', col.date, y, F.bodyBold);
-    put(vr.fmtHours(sum.totalMinutes), col.hours, y, F.bodyBold, INK, 'right');
+    put(ta.fmtHours(sum.totalMinutes), col.hours, y, F.bodyBold, INK, 'right');
     y += 18;
   }
 
   // ----- highlights, in the student's own words, and the closing note -----
   const picks = opt.highlights ? sum.highlights.slice(0, 10) : [];
-  const places = new Map(vr.live(state.places).map((pl) => [pl.id, pl]));
+  const places = new Map(ta.live(state.places).map((pl) => [pl.id, pl]));
   const items = picks.map((e) => {
     const lines = wrap(e.notes, W - 110, F.quote);
     return { e, lines, height: Math.max(lines.length * 13, 24) + 10 };
@@ -492,7 +490,7 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
   const note =
     sum.signedMinutes > 0
       ? wrap(
-          'About sign-offs: each supervisor reviewed a list of visits in the Vet Rounds app and signed on the screen. A visit that is edited afterward no longer counts as signed.' +
+          'About sign-offs: each supervisor reviewed a list of entries in the Tag Along app and signed on the screen. An entry that is edited afterward no longer counts as signed.' +
             (opt.contacts ? ' Supervisors can be reached at the contacts listed with each place.' : ''),
           W,
           F.tiny,
@@ -507,7 +505,7 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
     heading('Highlights', 'Moments marked as highlights, in my own words. Newest first.');
     for (const { e, lines, height } of items) {
       need(height);
-      put(vr.fmtDate(e.date), PAGE.left, y, F.smallBold);
+      put(ta.fmtDate(e.date), PAGE.left, y, F.smallBold);
       const pl = places.get(e.placeId);
       wrap(pl ? pl.name : '', 96, F.tiny)
         .slice(0, 2)
@@ -524,7 +522,7 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
   }
 
   const pages = doc.getNumberOfPages();
-  const stamp = `Prepared ${vr.fmtDate(vr.ymd(now))} with Vet Rounds`;
+  const stamp = `Prepared ${ta.fmtDate(ta.ymd(now))}`;
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
     hair(PAGE.h - 38, PAGE.left, RIGHT, HAIR, 0.6);
@@ -538,8 +536,8 @@ export function buildReport({ jsPDF, fonts, state, options = {}, now = new Date(
       doc.restoreGraphicsState();
     }
   }
-  doc.setProperties({ title: `Experience record${state.profile.name ? `: ${pdfText(state.profile.name)}` : ''}`, author: pdfText(state.profile.name), subject: 'Veterinary and animal experience record', creator: `Vet Rounds ${vr.VERSION}` });
+  doc.setProperties({ title: `Experience record${state.profile.name ? `: ${pdfText(state.profile.name)}` : ''}`, author: pdfText(state.profile.name), subject: 'Experience record', creator: `Tag Along ${ta.VERSION}` });
 
-  const fileName = `${sample ? 'Sample' : vr.fileStem(state.profile.name)}-experience-record-${vr.ymd(now)}.pdf`;
+  const fileName = `${sample ? 'Sample' : ta.fileStem(state.profile.name)}-experience-record-${ta.ymd(now)}.pdf`;
   return { doc, pages, fileName, summary: sum };
 }

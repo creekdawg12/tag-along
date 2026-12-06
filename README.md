@@ -1,18 +1,29 @@
-# Vet Rounds
+# Tag Along
 
-A pre-vet hours log. It tracks every visit to a clinic, shelter, farm or lab, collects supervisor signatures, and turns the record into a PDF worth handing to an admissions office.
+An experience log for a high school student who is thinking about vet school. It keeps camp days, shadowing, service hours, clubs and jobs in one place, collects supervisor signatures, and turns the record into a PDF worth handing to a counselor, a scholarship committee or a college.
 
-Live at https://creekdawg12.github.io/vet-rounds/ (add it to the iPhone home screen).
+Live at https://creekdawg12.github.io/tag-along/ (add it to the iPhone home screen).
 
 ## What it does
 
-- **Log a visit in a few taps.** Pick the place, the hours and what you did. The next visit at the same place comes prefilled from the last one.
-- **Or run a shift timer.** Start it on arrival, end it on the way out. It keeps running with the app closed and rounds to the quarter hour.
-- **Sorts hours the way VMCAS asks.** Six experience types in the application's own terms: Veterinary (a veterinarian supervised), Animal, Research, Community service (VMCAS calls it Volunteer), Employment and Extracurricular. Animal types are tracked too.
-- **Supervisor sign-off.** Hand the phone over. The supervisor sees the unsigned visits, unticks anything that is wrong, and signs with a finger. If a signed visit is edited later, it stops counting as signed.
+- **Log an entry in a few taps.** Pick the place, the hours and what you did. The next entry at the same place comes prefilled from the last one.
+- **Or run a timer.** Start it on arrival, stop it on the way out. It keeps running with the app closed and rounds to the quarter hour.
+- **More than one day at once.** A camp week, a trip, or a season of past hours can go in as one entry with a first day, a last day and the total hours.
+- **Six experience types in plain words.** With a vet, With animals, Camps and programs, Community service, Jobs, Clubs and teams. Animal types are tracked too.
+- **Supervisor sign-off.** Hand the phone over. The supervisor sees the unsigned entries, unticks anything that is wrong, and signs with a finger. If a signed entry is edited later, it stops counting as signed.
 - **The PDF record.** A summary page, each place with its supervisor, duties and signatures, the full log, and highlights in the student's own words. Built on the device, so it works with no signal.
-- **Application helper.** One block per experience with the fields VMCAS asks for: title, organization, supervisor, dates, average weekly hours, total hours and a description. Each block copies in one tap.
+- **Application helper, two views.** The college view lists one activity per place the way the Common App asks: position, organization, a description that fits 150 characters, grades, timing, hours per week and weeks per year. The vet school view is for later. It splits the same hours by type the way VMCAS asks, with dates, a weekly average and the supervisor. Each block copies in one tap.
 - **Spreadsheet export** (CSV), **backup files**, and optional **sync** to a private GitHub repo.
+
+## How the numbers are worked out
+
+- Hours are stored as whole minutes. Dates are local calendar days.
+- An entry that covers several days is spread evenly over its days for the monthly chart. It can hold at most 24 hours for each day it covers.
+- For a college application, hours per week is the total at a place divided by the weeks that had any hours. Weeks per year is those weeks divided by the school years they fall in. A camp week reads as 40 hours a week for 1 week.
+- A school year turns over on June 1 here, because the Common App counts a summer toward the grade that follows it. Grades come from the graduation year in the profile.
+- For a vet school application, the weekly average is the total divided by every week between the first and last entry. Where one place covers two types, the hours are split and never counted twice.
+- VMCAS has no type for camps. The vet school view lists them as Extracurricular Activities. A camp day spent under a veterinarian can be logged as With a vet instead.
+- No hours goal is set until the student adds one in Settings.
 
 ## The six colors
 
@@ -22,13 +33,13 @@ Each experience type has one color, and hours ride on an ear tag in that color. 
 
 - On the device, twice: in `localStorage` and in IndexedDB as a spare. Every app on creekdawg12.github.io shares one storage area, so the spare protects the log if another app clears the first copy, and it brings the log back if Safari empties it.
 - Safari clears a website's data after about a week without a visit. An app on the home screen is spared that, which is why the app asks to be added there.
-- **Sync is optional.** With it on, the log is kept as `log.json` in a private repo (`vet-rounds-data` by default) through the GitHub API, using a fine-grained token that stays on the device. Each place, visit and sign-off carries its own last-edited time; when two devices changed things, the newest edit of each item wins, and deleted items leave a marker so an old copy cannot bring them back.
+- **Sync is optional.** With it on, the log is kept as `log.json` in a private repo (`tag-along-data` by default) through the GitHub API, using a fine-grained token that stays on the device. Each place, entry and sign-off carries its own last-edited time; when two devices changed things, the newest edit of each item wins, and deleted items leave a marker so an old copy cannot bring them back.
 - Keep the token scoped to the one log repo, with Contents access and nothing more.
 - Nothing is sent anywhere else. There is no account, no analytics and no outside script.
 
 ## Sample data
 
-"Try it with sample data" loads about 16 months of made-up visits. Every sample item is marked, sample place names end in "(sample)", sample data never syncs, and a PDF made from it is stamped "Sample" across each page.
+"Try it with sample data" loads about 16 months of made-up entries for a high school junior: Saturday mornings at a clinic, a shelter, a cattle farm, a riding barn, a week of vet camp, a livestock club, a food pantry and a summer job. Every sample item is marked, sample place names end in "(sample)", sample data never syncs, and a PDF made from it is stamped "Sample" across each page.
 
 ## How it is put together
 
@@ -45,7 +56,7 @@ Each experience type has one color, and hours ride on an ear tag in that color. 
 
     node --test tests/core.test.mjs tests/report.test.mjs
     TZ=Pacific/Honolulu node --test tests/core.test.mjs
-    VR_PDF_OUT=/tmp/pdfs node --test tests/report.test.mjs      # keeps the PDFs for a look
+    TA_PDF_OUT=/tmp/pdfs node --test tests/report.test.mjs      # keeps the PDFs for a look
 
 `tests/browser/` has two browser runs against a fake GitHub:
 
@@ -59,4 +70,5 @@ To release: bump `VERSION` in both `core.js` and `sw.js` (a test checks they mat
 ## What it is not
 
 - It does not verify anyone's identity. A signature shows that someone signed on the student's phone; the supervisor's contact details are there so a school can check.
-- The veterinary goal starts at 480 hours because Mississippi State's Early Entry Program asks for that many under a veterinarian's supervision. Every school sets its own expectations. Change the goal in Settings.
+- It is not an application. The helper gets the figures ready to copy. The student still decides what to list and how to word it.
+- Application forms change. The Common App limits and the VMCAS types here were checked in December 2026. Check the form itself before relying on them.

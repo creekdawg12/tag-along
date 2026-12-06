@@ -1,21 +1,22 @@
-// Vet Rounds core: the record, its rules and its sums.
+// Tag Along core: the record, its rules and its sums.
 // No browser code in here, so Node can test every rule.
 
 export const VERSION = '1.0.0';
 export const SCHEMA = 1;
 
-// The six experience types follow the VMCAS application, in a fixed order.
-// The order also fixes each type's color, so it never changes.
+// Six experience types, named the way a high school student would say them and kept in a
+// fixed order. The order also fixes each type's color, so it never changes. `vmcas` is where
+// a type lands on a vet school application, years from now.
 export const CATEGORIES = Object.freeze([
-  { id: 'vet', name: 'Veterinary', vmcas: 'Veterinary Experience', blurb: 'A veterinarian supervised the work.', animals: true },
-  { id: 'animal', name: 'Animal', vmcas: 'Animal Experience', blurb: 'Hands-on with animals, no veterinarian supervising.', animals: true },
-  { id: 'research', name: 'Research', vmcas: 'Research', blurb: 'Lab or field research, including research with animals.', animals: true },
-  { id: 'volunteer', name: 'Community service', vmcas: 'Volunteer', blurb: 'Volunteer work that is not with animals.', animals: false },
-  { id: 'employment', name: 'Employment', vmcas: 'Employment', blurb: 'Paid work that is not with animals.', animals: false },
-  { id: 'extracurricular', name: 'Extracurricular', vmcas: 'Extracurricular Activities', blurb: 'Clubs, teams, honor societies and leadership.', animals: false },
+  { id: 'vet', name: 'With a vet', full: 'With a veterinarian', vmcas: 'Veterinary Experience', blurb: 'Shadowing or working where a veterinarian supervises.', animals: true },
+  { id: 'animal', name: 'With animals', full: 'With animals', vmcas: 'Animal Experience', blurb: 'Shelters, farms, barns, 4-H or FFA animals, pet care. No veterinarian supervising.', animals: true },
+  { id: 'program', name: 'Camps and programs', full: 'Camps and programs', vmcas: 'Extracurricular Activities', blurb: 'Camps, classes, workshops and summer programs.', animals: true },
+  { id: 'volunteer', name: 'Community service', full: 'Community service', vmcas: 'Volunteer', blurb: 'Volunteer work that is not with animals.', animals: false },
+  { id: 'employment', name: 'Jobs', full: 'Jobs', vmcas: 'Employment', blurb: 'Paid work that is not with animals. A paid job at a clinic or a barn goes under the first two.', animals: false },
+  { id: 'extracurricular', name: 'Clubs and teams', full: 'Clubs and teams', vmcas: 'Extracurricular Activities', blurb: 'School clubs, sports, honor societies, church groups and leadership.', animals: false },
 ]);
 const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
-export const categoryOf = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[1];
+export const categoryOf = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[3];
 
 export const ANIMALS = Object.freeze([
   { id: 'small', name: 'Small animal', blurb: 'Dogs and cats' },
@@ -35,11 +36,11 @@ export const PLACE_TYPES = Object.freeze([
   { name: 'Farm or ranch', category: 'animal' },
   { name: 'Stable or barn', category: 'animal' },
   { name: 'Zoo, aquarium or wildlife center', category: 'animal' },
-  { name: 'Research lab', category: 'research' },
-  { name: 'Community organization', category: 'volunteer' },
+  { name: 'Camp or program', category: 'program' },
   { name: 'School or club', category: 'extracurricular' },
+  { name: 'Church or community group', category: 'volunteer' },
   { name: 'Business', category: 'employment' },
-  { name: 'Other', category: 'animal' },
+  { name: 'Other', category: 'volunteer' },
 ]);
 
 export const RECOGNITION = Object.freeze([
@@ -49,17 +50,16 @@ export const RECOGNITION = Object.freeze([
 ]);
 
 export const TASKS = Object.freeze({
-  vet: ['Observed exams', 'Observed surgery', 'Animal restraint', 'Patient care', 'Vaccines and treatments', 'Lab work', 'Imaging', 'Dentistry', 'Anesthesia monitoring', 'Client communication', 'Pharmacy and inventory', 'Farm calls', 'Emergency care', 'Cleaning and sanitation', 'Records and front desk'],
+  vet: ['Observed exams', 'Observed surgery', 'Animal restraint', 'Patient care', 'Kennel care', 'Vaccines and treatments', 'Lab work', 'Dentistry', 'Farm calls', 'Emergency cases', 'Cleaning and sanitation', 'Stocking supplies', 'Front desk'],
   animal: ['Feeding and watering', 'Cleaning enclosures', 'Walking and exercise', 'Grooming', 'Handling and restraint', 'Training and socialization', 'Adoption events', 'Intake and records', 'Giving medication', 'Herd work', 'Milking', 'Showing livestock', 'Riding and groundwork', 'Foster care', 'Transport'],
-  research: ['Data collection', 'Lab techniques', 'Animal care', 'Data analysis', 'Literature review', 'Presenting results'],
+  program: ['Hands-on lab', 'Lecture or talk', 'Animal handling', 'Clinical skills practice', 'Facility tour', 'Shadowing', 'Group project', 'Presentation', 'Field trip', 'Team building'],
   volunteer: ['Event support', 'Fundraising', 'Tutoring and mentoring', 'Food distribution', 'Cleanup and repair', 'Organizing volunteers'],
   employment: ['Customer service', 'Cash handling', 'Stocking and inventory', 'Training others', 'Opening and closing'],
-  extracurricular: ['Meeting', 'Leadership role', 'Competition', 'Community project', 'Practice or rehearsal'],
+  extracurricular: ['Meeting', 'Practice', 'Game or competition', 'Leadership role', 'Event planning', 'Service project'],
 });
 
-// Mississippi State's Early Entry Program asks for 480 supervised veterinary hours,
-// so that is the starting goal. It is a setting, not a rule.
-export const DEFAULT_GOALS = Object.freeze({ vet: 480 });
+// No goal is set to begin with. A goal is a setting the student adds, never a rule.
+export const DEFAULT_GOALS = Object.freeze({});
 export const SAMPLE_NAME = 'Sample Student'; // the made-up profile that rides with the sample data
 export const LIMITS = Object.freeze({ name: 80, short: 60, notes: 2000, duties: 600, statement: 320, tasks: 20, dayMinutes: 1440 });
 
@@ -216,7 +216,7 @@ function cleanPlace(p) {
     type: PLACE_TYPES.some((t) => t.name === p.type) ? p.type : 'Other',
     city: text(p.city, LIMITS.short),
     region: text(p.region, 30),
-    category: CATEGORY_IDS.includes(p.category) ? p.category : 'animal',
+    category: CATEGORY_IDS.includes(p.category) ? p.category : 'volunteer',
     role: text(p.role, LIMITS.name),
     recognition: RECOGNITION.some(([id]) => id === p.recognition) ? p.recognition : 'volunteer',
     supervisor: { name: text(sup.name, LIMITS.name), title: text(sup.title, LIMITS.name), email: text(sup.email, 120), phone: text(sup.phone, 40) },
@@ -242,14 +242,16 @@ function cleanEntry(e) {
   if (e.deleted) return tombstone(e);
   const minutes = Math.round(Number(e.minutes));
   if (!parseYmd(e.date) || !(minutes > 0)) return null;
+  const endDate = parseYmd(e.endDate) && e.endDate > e.date ? e.endDate : '';
   return {
     id: String(e.id),
     date: e.date,
-    start: validClock(e.start) ? e.start : '',
-    end: validClock(e.end) ? e.end : '',
-    minutes: Math.min(minutes, LIMITS.dayMinutes),
+    endDate, // set when the entry covers a stretch of days: a camp week, a trip, or hours added after the fact
+    start: !endDate && validClock(e.start) ? e.start : '',
+    end: !endDate && validClock(e.end) ? e.end : '',
+    minutes: Math.min(minutes, LIMITS.dayMinutes * daysInclusive(e.date, endDate || e.date)),
     placeId: String(e.placeId || ''),
-    category: CATEGORY_IDS.includes(e.category) ? e.category : 'animal',
+    category: CATEGORY_IDS.includes(e.category) ? e.category : 'volunteer',
     animals: [...new Set((Array.isArray(e.animals) ? e.animals : []).filter((a) => ANIMAL_IDS.includes(a)))],
     tasks: cleanTasks(e.tasks),
     notes: longText(e.notes, LIMITS.notes),
@@ -264,7 +266,7 @@ function cleanSignoff(s) {
   if (s.deleted) return tombstone(s);
   const items = (Array.isArray(s.items) ? s.items : [])
     .filter((it) => it && it.id && parseYmd(it.date) && Number(it.minutes) > 0)
-    .map((it) => ({ id: String(it.id), date: it.date, minutes: Math.round(Number(it.minutes)) }));
+    .map((it) => ({ id: String(it.id), date: it.date, ...(parseYmd(it.endDate) ? { endDate: it.endDate } : {}), minutes: Math.round(Number(it.minutes)) }));
   if (!items.length) return null;
   return {
     id: String(s.id),
@@ -319,7 +321,7 @@ export function normalize(raw) {
   return s;
 }
 
-export const serialize = (state) => `${JSON.stringify({ app: 'vet-rounds', ...normalize(state) }, null, 1)}\n`;
+export const serialize = (state) => `${JSON.stringify({ app: 'tag-along', ...normalize(state) }, null, 1)}\n`;
 
 // Two copies of the record become one. Each place, entry and sign-off carries its own
 // last-edited time, and the newest edit of each wins. Deleted items stay behind as
@@ -449,10 +451,12 @@ export function saveEntry(state, input, now = new Date()) {
   const place = findPlace(state, input.placeId);
   if (!place) return fail('place');
   if (!parseYmd(input.date)) return fail('date');
-  if (input.date > ymd(now)) return fail('future');
+  const endDate = input.endDate && input.endDate !== input.date ? input.endDate : '';
+  if (endDate && (!parseYmd(endDate) || endDate < input.date)) return fail('range');
+  if ((endDate || input.date) > ymd(now)) return fail('future');
   const minutes = Math.round(Number(input.minutes));
   if (!(minutes > 0)) return fail('minutes');
-  if (minutes > LIMITS.dayMinutes) return fail('long');
+  if (minutes > LIMITS.dayMinutes * daysInclusive(input.date, endDate || input.date)) return fail('long');
   const stamp = iso(now);
   const existing = input.id ? findEntry(state, input.id) : null;
   if (input.id && !existing) return fail('missing');
@@ -461,6 +465,7 @@ export function saveEntry(state, input, now = new Date()) {
     ...input,
     id: existing ? existing.id : newId(now),
     createdAt: existing ? existing.createdAt : stamp,
+    endDate,
     minutes,
     category: CATEGORY_IDS.includes(input.category) ? input.category : place.category,
     updatedAt: stamp,
@@ -485,7 +490,7 @@ export function restoreEntry(state, entry, now = new Date()) {
   return { ok: true };
 }
 
-// A sign-off keeps the date and length of every entry it covers, as they were when the
+// A sign-off keeps the dates and length of every entry it covers, as they were when the
 // supervisor signed. If an entry is changed later, it no longer matches and stops counting as signed.
 export function addSignoff(state, input, now = new Date()) {
   const place = findPlace(state, input.placeId);
@@ -498,7 +503,7 @@ export function addSignoff(state, input, now = new Date()) {
   const items = (input.entryIds || [])
     .map((id) => findEntry(state, id))
     .filter((e) => e && e.placeId === place.id && !signed.has(e.id))
-    .map((e) => ({ id: e.id, date: e.date, minutes: e.minutes }));
+    .map((e) => ({ id: e.id, date: e.date, ...(e.endDate ? { endDate: e.endDate } : {}), minutes: e.minutes }));
   if (!items.length) return fail('entries');
   const stamp = iso(now);
   const signoff = cleanSignoff({ id: newId(now), placeId: place.id, signer, title: input.title, signedAt: stamp, items, strokes, ratio: input.ratio, createdAt: stamp, updatedAt: stamp, ...(input.sample ? { sample: true } : {}) });
@@ -518,7 +523,7 @@ export function signedIndex(state) {
   for (const s of live(state.signoffs).sort((a, b) => String(a.signedAt).localeCompare(String(b.signedAt)))) {
     for (const it of s.items) {
       const e = byId.get(it.id);
-      if (e && e.date === it.date && e.minutes === it.minutes && e.placeId === s.placeId) out.set(e.id, s);
+      if (e && e.date === it.date && (e.endDate || '') === (it.endDate || '') && e.minutes === it.minutes && e.placeId === s.placeId) out.set(e.id, s);
     }
   }
   return out;
@@ -579,8 +584,49 @@ export function placesByRecent(state) {
 // ---------- sums ----------
 
 const byDateAsc = (a, b) => a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)) || String(a.createdAt).localeCompare(String(b.createdAt));
-const REMOVED_PLACE = Object.freeze({ id: '', name: 'Removed place', type: 'Other', city: '', region: '', category: 'animal', role: '', recognition: 'volunteer', supervisor: { name: '', title: '', email: '', phone: '' }, duties: '' });
+const REMOVED_PLACE = Object.freeze({ id: '', name: 'Removed place', type: 'Other', city: '', region: '', category: 'volunteer', role: '', recognition: 'volunteer', supervisor: { name: '', title: '', email: '', phone: '' }, duties: '' });
 export const placeLine = (p) => [p.city, p.region].filter(Boolean).join(', ');
+export const lastDay = (e) => e.endDate || e.date;
+// "Jun 8, 2026", or "Jun 8 to Jun 12, 2026" for an entry that runs several days.
+export const fmtEntryDate = (e, opts) => (e.endDate ? fmtDateSpan(e.date, e.endDate) : fmtDate(e.date, opts));
+
+// How an entry's minutes fall across months. A one-day entry sits in its own month.
+// A longer stretch is spread evenly over its days.
+export function monthShares(e) {
+  if (!e.endDate) return [[monthKey(e.date), e.minutes]];
+  const total = daysInclusive(e.date, e.endDate);
+  const first = monthKey(e.date);
+  const final = monthKey(e.endDate);
+  const out = [];
+  let given = 0;
+  for (let ym = first; ym <= final; ym = addMonths(ym, 1)) {
+    const from = ym === first ? e.date : `${ym}-01`;
+    const to = ym === final ? e.endDate : ymd(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0));
+    const share = ym === final ? e.minutes - given : Math.round((e.minutes * daysInclusive(from, to)) / total);
+    given += share;
+    out.push([ym, share]);
+  }
+  return out;
+}
+const mondayOf = (d) => addDays(d, -((d.getDay() + 6) % 7));
+// The weeks an entry touches, each named by its Monday.
+export function weekKeys(e) {
+  const out = [];
+  const end = parseYmd(lastDay(e));
+  for (let d = mondayOf(parseYmd(e.date)); d <= end && out.length < 600; d = addDays(d, 7)) out.push(ymd(d));
+  return out;
+}
+// School years turn over on June 1 here, because the Common App counts a summer toward
+// the grade that follows it. A month's school year is named by the year it ends in.
+export const schoolYearEnd = (ym) => Number(ym.slice(0, 4)) + (Number(ym.slice(5, 7)) >= 6 ? 1 : 0);
+const isBreak = (ym) => ['06', '07'].includes(ym.slice(5, 7));
+// The grades (9 to 12) a set of school years falls in, for someone graduating in gradYear.
+export function gradesFor(years, gradYear) {
+  const g = Number(gradYear);
+  if (!g) return { grades: [], before: false, after: false, known: false };
+  const all = years.map((y) => 12 - (g - y));
+  return { grades: all.filter((n) => n >= 9 && n <= 12), before: all.some((n) => n < 9), after: all.some((n) => n > 12), known: true };
+}
 
 export function summarize(state, { from = '', to = '', categories = null } = {}) {
   const places = new Map(live(state.places).map((p) => [p.id, p]));
@@ -589,20 +635,22 @@ export function summarize(state, { from = '', to = '', categories = null } = {})
     .filter((e) => (!from || e.date >= from) && (!to || e.date <= to) && (!categories || categories.includes(e.category)))
     .sort(byDateAsc);
 
-  const cat = new Map(CATEGORIES.map((c) => [c.id, { id: c.id, name: c.name, minutes: 0, sessions: 0, places: new Set() }]));
+  const cat = new Map(CATEGORIES.map((c) => [c.id, { id: c.id, name: c.name, full: c.full, minutes: 0, sessions: 0, places: new Set() }]));
   const animal = new Map(ANIMALS.map((a) => [a.id, { id: a.id, name: a.name, minutes: 0, sessions: 0 }]));
   const month = new Map();
   const perPlace = new Map();
-  const dates = new Set();
   let totalMinutes = 0;
   let signedMinutes = 0;
+  let last = '';
 
   for (const e of entries) {
     const place = places.get(e.placeId) || REMOVED_PLACE;
     const isSigned = signed.has(e.id);
+    const end = lastDay(e);
+    const shares = monthShares(e);
     totalMinutes += e.minutes;
     if (isSigned) signedMinutes += e.minutes;
-    dates.add(e.date);
+    if (end > last) last = end;
 
     const c = cat.get(e.category);
     c.minutes += e.minutes;
@@ -614,24 +662,33 @@ export function summarize(state, { from = '', to = '', categories = null } = {})
       animal.get(a).sessions += 1;
     }
 
-    const ym = monthKey(e.date);
-    if (!month.has(ym)) month.set(ym, { ym, total: 0, parts: {} });
-    month.get(ym).total += e.minutes;
-    month.get(ym).parts[e.category] = (month.get(ym).parts[e.category] || 0) + e.minutes;
+    for (const [ym, share] of shares) {
+      if (!month.has(ym)) month.set(ym, { ym, total: 0, parts: {} });
+      month.get(ym).total += share;
+      month.get(ym).parts[e.category] = (month.get(ym).parts[e.category] || 0) + share;
+    }
 
-    if (!perPlace.has(place.id)) perPlace.set(place.id, { place, minutes: 0, sessions: 0, first: e.date, last: e.date, signedMinutes: 0, parts: new Map(), animals: new Map(), tasks: new Map() });
+    if (!perPlace.has(place.id)) perPlace.set(place.id, { place, minutes: 0, sessions: 0, first: e.date, last: end, signedMinutes: 0, parts: new Map(), animals: new Map(), tasks: new Map(), weeks: new Set(), years: new Set(), inBreak: false, inSchool: false });
     const pp = perPlace.get(place.id);
     pp.minutes += e.minutes;
     pp.sessions += 1;
     if (e.date < pp.first) pp.first = e.date;
-    if (e.date > pp.last) pp.last = e.date;
+    if (end > pp.last) pp.last = end;
     if (isSigned) pp.signedMinutes += e.minutes;
-    if (!pp.parts.has(e.category)) pp.parts.set(e.category, { id: e.category, minutes: 0, sessions: 0, first: e.date, last: e.date, tasks: new Map(), animals: new Map() });
+    if (!pp.parts.has(e.category)) pp.parts.set(e.category, { id: e.category, minutes: 0, sessions: 0, first: e.date, last: end, tasks: new Map(), animals: new Map(), weeks: new Set(), years: new Set(), inBreak: false, inSchool: false });
     const part = pp.parts.get(e.category);
     part.minutes += e.minutes;
     part.sessions += 1;
     if (e.date < part.first) part.first = e.date;
-    if (e.date > part.last) part.last = e.date;
+    if (end > part.last) part.last = end;
+    for (const span of [pp, part]) {
+      for (const w of weekKeys(e)) span.weeks.add(w);
+      for (const [ym] of shares) {
+        span.years.add(schoolYearEnd(ym));
+        if (isBreak(ym)) span.inBreak = true;
+        else span.inSchool = true;
+      }
+    }
     for (const t of e.tasks) {
       pp.tasks.set(t, (pp.tasks.get(t) || 0) + 1);
       part.tasks.set(t, (part.tasks.get(t) || 0) + 1);
@@ -643,12 +700,22 @@ export function summarize(state, { from = '', to = '', categories = null } = {})
   }
 
   const first = entries.length ? entries[0].date : '';
-  const last = entries.length ? entries[entries.length - 1].date : '';
   const byMonth = [];
   if (first) {
     for (let ym = monthKey(first); ym <= monthKey(last); ym = addMonths(ym, 1)) byMonth.push(month.get(ym) || { ym, total: 0, parts: {} });
   }
   const ranked = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+  // The figures a college application asks for: over the weeks that had any hours, by school year.
+  const active = (span) => {
+    const years = [...span.years].sort();
+    return {
+      activeWeeks: span.weeks.size,
+      activeWeeklyMinutes: span.minutes / span.weeks.size,
+      weeksPerYear: span.weeks.size / years.length,
+      years,
+      timing: span.inBreak && span.inSchool ? 'all' : span.inBreak ? 'break' : 'school',
+    };
+  };
   const byPlace = [...perPlace.values()]
     .map((pp) => {
       const weeks = weeksInclusive(pp.first, pp.last);
@@ -660,6 +727,7 @@ export function summarize(state, { from = '', to = '', categories = null } = {})
         last: pp.last,
         weeks,
         weeklyMinutes: pp.minutes / weeks,
+        ...active(pp),
         signedMinutes: pp.signedMinutes,
         unsignedMinutes: pp.minutes - pp.signedMinutes,
         animals: ranked(pp.animals).map(([id]) => id),
@@ -667,7 +735,18 @@ export function summarize(state, { from = '', to = '', categories = null } = {})
         parts: CATEGORIES.filter((c) => pp.parts.has(c.id)).map((c) => {
           const part = pp.parts.get(c.id);
           const w = weeksInclusive(part.first, part.last);
-          return { id: c.id, minutes: part.minutes, sessions: part.sessions, first: part.first, last: part.last, weeks: w, weeklyMinutes: part.minutes / w, tasks: ranked(part.tasks), animals: ranked(part.animals).map(([id]) => id) };
+          return {
+            id: c.id,
+            minutes: part.minutes,
+            sessions: part.sessions,
+            first: part.first,
+            last: part.last,
+            weeks: w,
+            weeklyMinutes: part.minutes / w, // spread over the whole date range, the way VMCAS asks
+            ...active(part),
+            tasks: ranked(part.tasks),
+            animals: ranked(part.animals).map(([id]) => id),
+          };
         }),
       };
     })
@@ -680,10 +759,9 @@ export function summarize(state, { from = '', to = '', categories = null } = {})
     totalMinutes,
     signedMinutes,
     sessions: entries.length,
-    days: dates.size,
     first,
     last,
-    byCategory: CATEGORIES.map((c) => ({ id: c.id, name: c.name, minutes: cat.get(c.id).minutes, sessions: cat.get(c.id).sessions, places: cat.get(c.id).places.size })),
+    byCategory: CATEGORIES.map((c) => ({ id: c.id, name: c.name, full: c.full, minutes: cat.get(c.id).minutes, sessions: cat.get(c.id).sessions, places: cat.get(c.id).places.size })),
     byAnimal: [...animal.values()].filter((a) => a.minutes > 0).sort((a, b) => b.minutes - a.minutes),
     byMonth,
     byPlace,
@@ -693,8 +771,41 @@ export function summarize(state, { from = '', to = '', categories = null } = {})
   };
 }
 
-// One row per place and experience type, the way an application asks for them.
-// VMCAS wants hours split when one place covers two types, never counted twice.
+// The Common App's character limits for one activity.
+export const ACTIVITY_LIMITS = Object.freeze({ position: 50, organization: 100, description: 150 });
+
+// One row per place, the unit a college application asks for: a role, an organization,
+// what you did, the grades, and the time as hours a week and weeks a year. Both figures are
+// taken over the weeks that had any hours, so a camp week reads as 40 hours for 1 week.
+export function activities(summary) {
+  return summary.byPlace.map((pp) => {
+    const tasks = pp.tasks.slice(0, 8).map(([name]) => name);
+    const lead = [...pp.parts].sort((a, b) => b.minutes - a.minutes)[0];
+    return {
+      key: pp.place.id,
+      place: pp.place,
+      category: lead.id,
+      categories: pp.parts.map((part) => part.id),
+      title: pp.place.role || defaultRole(pp.place, lead.id),
+      first: pp.first,
+      last: pp.last,
+      minutes: pp.minutes,
+      sessions: pp.sessions,
+      activeWeeks: pp.activeWeeks,
+      hoursPerWeek: Math.max(1, Math.round(pp.activeWeeklyMinutes / 60)),
+      weeksPerYear: Math.max(1, Math.min(52, Math.round(pp.weeksPerYear))),
+      years: pp.years,
+      timing: pp.timing,
+      animals: pp.animals,
+      tasks,
+      description: pp.place.duties || dutiesWithin(tasks, ACTIVITY_LIMITS.description),
+    };
+  });
+}
+
+// One row per place and experience type, the unit a vet school application asks for. Hours
+// at one place that fall under two types are split, never counted twice. The weekly average
+// here is spread over the whole date range.
 export function experiences(summary) {
   const rows = [];
   for (const pp of summary.byPlace) {
@@ -723,21 +834,33 @@ export function experiences(summary) {
 function defaultRole(place, category) {
   if (category === 'employment') return 'Employee';
   if (category === 'extracurricular') return 'Member';
-  if (category === 'research') return 'Research assistant';
+  if (category === 'program') return 'Participant';
   return place.recognition === 'paid' ? 'Assistant' : 'Volunteer';
 }
+// "Feeding, grooming and stall cleaning." When a task has an "and" of its own
+// ("Feeding and watering"), commas alone keep the list readable.
 export function dutiesFromTasks(tasks) {
   if (!tasks.length) return '';
   const lower = tasks.map((t, i) => (i ? t.charAt(0).toLowerCase() + t.slice(1) : t));
-  return `${lower.length > 1 ? `${lower.slice(0, -1).join(', ')} and ${lower[lower.length - 1]}` : lower[0]}.`;
+  if (lower.length === 1) return `${lower[0]}.`;
+  if (lower.some((t) => /\s(and|or)\s/.test(t))) return `${lower.join(', ')}.`;
+  return `${lower.slice(0, -1).join(', ')} and ${lower[lower.length - 1]}.`;
 }
+// As many of the most common tasks as fit in a character limit.
+export function dutiesWithin(tasks, limit) {
+  for (let n = tasks.length; n > 1; n--) {
+    const line = dutiesFromTasks(tasks.slice(0, n));
+    if (line.length <= limit) return line;
+  }
+  return dutiesFromTasks(tasks.slice(0, 1));
+}
+export const TIMING = Object.freeze({ all: 'All year', school: 'During the school year', break: 'During school break' });
 
 // Hours a week, to one decimal, the figure VMCAS asks for beside the dates.
 export const fmtWeekly = (weeklyMinutes) => {
   const h = weeklyMinutes / 60;
   return h >= 10 ? String(Math.round(h)) : (Math.round(h * 10) / 10).toFixed(1).replace(/\.0$/, '');
 };
-
 export const weeklyWord = (weeklyMinutes) => `${fmtWeekly(weeklyMinutes)} ${fmtWeekly(weeklyMinutes) === '1' ? 'hour' : 'hours'}`;
 
 // ---------- spreadsheet export ----------
@@ -749,12 +872,13 @@ const csvCell = (v) => {
 export function toCsv(state) {
   const s = summarize(state);
   const places = new Map(live(state.places).map((p) => [p.id, p]));
-  const head = ['Date', 'Start', 'End', 'Hours', 'Experience type', 'Place', 'City', 'State', 'Supervisor', 'Animal types', 'What I did', 'Notes', 'Highlight', 'Signed by', 'Signed on'];
+  const head = ['Date', 'Through', 'Start', 'End', 'Hours', 'Experience type', 'Place', 'City', 'State', 'Supervisor', 'Animal types', 'What I did', 'Notes', 'Highlight', 'Signed by', 'Signed on'];
   const rows = s.entries.map((e) => {
     const p = places.get(e.placeId) || REMOVED_PLACE;
     const so = s.signed.get(e.id);
     return [
       e.date,
+      e.endDate,
       e.start,
       e.end,
       (Math.round((e.minutes / 60) * 100) / 100).toString(),
@@ -781,7 +905,7 @@ export function fileStem(name) {
     .replace(/[^\w\s-]/g, '')
     .trim()
     .replace(/\s+/g, '-');
-  return clean || 'Vet-Rounds';
+  return clean || 'Tag-Along';
 }
 
 // Preset date ranges for the PDF.
